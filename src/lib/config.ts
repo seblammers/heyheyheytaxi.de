@@ -27,7 +27,12 @@ export const navGroups: NavGroup[] = [
 ];
 
 // Legally required pages, shown in the footer only
+// (RSS joins them as a small utility link that doesn't fit a menu group)
 export const legalItems: NavItem[] = [
+	{
+		label: 'RSS',
+		href: resolve('/rss')
+	},
 	{
 		label: 'Impressum',
 		href: resolve('/impressum')
