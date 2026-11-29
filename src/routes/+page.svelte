@@ -8,7 +8,7 @@
 <Meta {...pageSeo('home')} />
 
 <section
-	class="flex flex-col items-center justify-center mx-auto w-full h-screen max-w-prose px-sm"
+	class="flex flex-col items-center justify-center mx-auto w-full min-h-svh max-w-prose px-sm py-xl"
 >
 	<div class="flex flex-col gap-md w-full">
 		<TaxiHeyIntro class="self-center" />
