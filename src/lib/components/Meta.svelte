@@ -9,12 +9,15 @@
 		title,
 		description = site.description,
 		image,
+		imageText = '',
 		noindex = false
 	}: {
 		title?: string;
 		description?: string;
 		/** Path of a generated OG image, e.g. from pageSeo(); falls back to the static one */
 		image?: string;
+		/** Text rendered in the image besides title/description, so edits to it bust the cache */
+		imageText?: string;
 		noindex?: boolean;
 	} = $props();
 
@@ -32,7 +35,7 @@
 	// Social platforms require absolute image URLs
 	const imageUrl = $derived(
 		image
-			? `${page.url.origin}${image}?v=${hashText(`${title}|${description}`)}`
+			? `${page.url.origin}${image}?v=${hashText(`${title}|${description}|${imageText}`)}`
 			: new URL(ogImageFallback, page.url.origin).href
 	);
 </script>

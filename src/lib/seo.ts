@@ -1,5 +1,8 @@
 // Site name and default description come from the environment, see #lib/site.ts
 
+/** Button label in story preview images, matching the "Weiterlesen" link on the cards */
+export const storyImageCta = 'Weiterlesen';
+
 export const storyDescription =
 	'Eine Geschichte aus der freien, offenen Sammlung von Taxi-Geschichten auf heyheyheytaxi.de.';
 

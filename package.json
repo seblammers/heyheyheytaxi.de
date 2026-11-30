@@ -45,6 +45,7 @@
 		"sanitize-html": "^2.18.2",
 		"tailwindcss": "^4.3.5",
 		"tailwindcss-animate": "^1.0.7",
+		"takumi-js": "^2.22.1",
 		"typescript-eslint": "^8.73.0",
 		"vite-plugin-devtools-json": "^1.1.2",
 		"zod": "^4.1.13"

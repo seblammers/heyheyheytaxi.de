@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { PublicPost } from '#lib/server/db/schema.ts';
+	import { getPreview } from '#lib/utils/preview.ts';
 
 	let {
 		post,
@@ -17,14 +18,6 @@
 			month: 'long',
 			year: 'numeric'
 		}).format(new Date(date));
-	}
-
-	// Truncate content for preview
-	function getPreview(html: string, maxLength: number = 200): string {
-		// Strip HTML tags for preview
-		const text = html.replace(/<[^>]*>/g, '');
-		if (text.length <= maxLength) return text;
-		return text.slice(0, maxLength).trim() + '...';
 	}
 </script>
 

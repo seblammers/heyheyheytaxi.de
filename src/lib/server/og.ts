@@ -1,17 +1,33 @@
 import { read } from '$app/server';
+import { error } from '@sveltejs/kit';
 import { ImageResponse } from '@ethercorps/sveltekit-og';
+import { ImageResponse as TakumiImageResponse } from '@ethercorps/sveltekit-og/takumi';
+import { supabase } from '#lib/server/supabase.ts';
+import { getPreview } from '#lib/utils/preview.ts';
 import OgImage from '#lib/components/OgImage.svelte';
 import zillaSlabRegular from '@fontsource/zilla-slab/files/zilla-slab-latin-400-normal.woff';
 import zillaSlabBold from '@fontsource/zilla-slab/files/zilla-slab-latin-700-normal.woff';
+import zillaSlabRegularWoff2 from '@fontsource/zilla-slab/files/zilla-slab-latin-400-normal.woff2';
+import zillaSlabBoldWoff2 from '@fontsource/zilla-slab/files/zilla-slab-latin-700-normal.woff2';
 
 // Satori can't read woff2, so the woff files are used. read() loads the bundled
 // asset from disk, which avoids fetching fonts from a CDN on every cold start.
-let fontsPromise: Promise<{ name: string; data: ArrayBuffer; weight: 400 | 700 }[]> | undefined;
+// Takumi's WASM build is the opposite: it can't read woff, only woff2.
+const fontFiles = {
+	woff: [zillaSlabRegular, zillaSlabBold],
+	woff2: [zillaSlabRegularWoff2, zillaSlabBoldWoff2]
+};
 
-function loadFonts() {
-	fontsPromise ??= Promise.all([
-		read(zillaSlabRegular).arrayBuffer(),
-		read(zillaSlabBold).arrayBuffer()
+type FontFormat = keyof typeof fontFiles;
+type Font = { name: string; data: ArrayBuffer; weight: 400 | 700 };
+
+const fontsPromises: Partial<Record<FontFormat, Promise<Font[]>>> = {};
+
+function loadFonts(format: FontFormat) {
+	const [regularFile, boldFile] = fontFiles[format];
+	fontsPromises[format] ??= Promise.all([
+		read(regularFile).arrayBuffer(),
+		read(boldFile).arrayBuffer()
 	])
 		.then(([regular, bold]) => [
 			{ name: 'Zilla Slab', data: regular, weight: 400 as const },
@@ -19,17 +35,60 @@ function loadFonts() {
 		])
 		.catch((error) => {
 			// Allow a retry on the next request instead of caching the failure
-			fontsPromise = undefined;
+			delete fontsPromises[format];
 			throw error;
 		});
-	return fontsPromise;
+	return fontsPromises[format];
 }
 
 /**
  * Renders the branded OG image. URLs carry a content hash (see Meta.svelte),
  * so the default immutable one-year cache header of ImageResponse is safe.
  */
-export async function renderOgImage(title: string, description: string) {
-	const fonts = await loadFonts();
-	return new ImageResponse(OgImage, { fonts }, { title, description });
+export async function renderOgImage(title: string, description: string, cta?: string) {
+	const fonts = await loadFonts('woff');
+	return new ImageResponse(OgImage, { fonts }, { title, description, cta });
+}
+
+/**
+ * Renders the same card as a portrait JPEG for posting via the Instagram API,
+ * which only accepts JPEG. Satori can't encode JPEG, hence the Takumi engine.
+ * The URL has no content hash, so it gets a short cache instead of immutable.
+ */
+export async function renderInstagramImage(title: string, description: string, cta?: string) {
+	const fonts = await loadFonts('woff2');
+	return new TakumiImageResponse(
+		OgImage,
+		{
+			width: 1080,
+			height: 1350,
+			format: 'jpeg',
+			quality: 90,
+			fonts,
+			headers: { 'Cache-Control': 'public, max-age=3600' }
+		},
+		{ title, description, cta }
+	);
+}
+
+/**
+ * Title and preview text of an approved story, for the image endpoints. Pending
+ * or rejected stories must not be publicly rendered (moderation hasn't cleared them).
+ */
+export async function findApprovedStory(slug: string) {
+	const { data: post, error: dbError } = await supabase
+		.from('posts')
+		.select('title, content')
+		.eq('slug', slug)
+		.eq('status', 'approved')
+		.maybeSingle();
+
+	if (dbError) {
+		console.error('[og] Error:', dbError);
+		error(500, 'Bild konnte nicht erstellt werden');
+	}
+	if (!post) error(404, 'Geschichte nicht gefunden');
+
+	// Same teaser as the story cards, so the image shows the story's beginning
+	return { title: post.title, preview: getPreview(post.content) };
 }

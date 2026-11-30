@@ -44,6 +44,7 @@
 		title={post.title}
 		description={storyDescription}
 		image={post.status === 'approved' ? `/og/lesen/${post.slug}.png` : undefined}
+		imageText={post.content}
 		noindex={post.status !== 'approved'}
 	/>
 
