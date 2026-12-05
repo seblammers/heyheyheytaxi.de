@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { PublicPost } from '#lib/server/db/schema.ts';
-	import { getPreview } from '#lib/utils/preview.ts';
+	import { excerpt } from '#lib/utils/excerpt.ts';
 
 	let {
 		post,
@@ -47,7 +47,7 @@
 		</div>
 	{:else}
 		<p class="text-foreground-alt">
-			{getPreview(post.content)}
+			{excerpt(post.content)}
 		</p>
 	{/if}
 

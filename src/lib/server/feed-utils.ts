@@ -30,23 +30,6 @@ export function postUrl(slug: string): string {
 	return absoluteUrl(`/lesen/${encodeURIComponent(slug)}`);
 }
 
-/** Plain-text teaser from sanitized story HTML */
-export function excerpt(html: string, maxLength = 280): string {
-	const text = html
-		// Block tags become spaces so paragraphs don't run together
-		.replace(/<[^>]+>/g, ' ')
-		// sanitize-html only encodes these three in text nodes; &amp; must go last
-		.replace(/&lt;/g, '<')
-		.replace(/&gt;/g, '>')
-		.replace(/&amp;/g, '&')
-		.replace(/\s+/g, ' ')
-		.trim();
-
-	if (text.length <= maxLength) return text;
-	const cut = text.slice(0, maxLength);
-	return `${cut.slice(0, cut.lastIndexOf(' ')) || cut}…`;
-}
-
 export type FeedPost = {
 	slug: string;
 	title: string;
