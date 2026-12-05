@@ -32,10 +32,14 @@
 		return (hash >>> 0).toString(36);
 	}
 
+	// Bump when the image rendering changes without the text changing (e.g. a fix
+	// in OgImage.svelte), so caches and social platforms fetch the new image
+	const imageVersion = 2;
+
 	// Social platforms require absolute image URLs
 	const imageUrl = $derived(
 		image
-			? `${page.url.origin}${image}?v=${hashText(`${title}|${description}|${imageText}`)}`
+			? `${page.url.origin}${image}?v=${hashText(`${imageVersion}|${title}|${description}|${imageText}`)}`
 			: new URL(ogImageFallback, page.url.origin).href
 	);
 </script>

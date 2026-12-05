@@ -1,4 +1,6 @@
 import { read } from '$app/server';
+import { render } from 'svelte/server';
+import type { ComponentProps } from 'svelte';
 import { error } from '@sveltejs/kit';
 import { ImageResponse } from '@ethercorps/sveltekit-og';
 import { ImageResponse as TakumiImageResponse } from '@ethercorps/sveltekit-og/takumi';
@@ -43,12 +45,21 @@ function loadFonts(format: FontFormat) {
 }
 
 /**
+ * OgImage as an HTML string for the image engines. Passing the component itself
+ * would let the library render it, but satori-html chokes on the comment markers
+ * Svelte adds around {@html} (needed for unescaped text, see OgImage.svelte).
+ */
+function ogImageHtml(props: ComponentProps<typeof OgImage>): string {
+	return render(OgImage, { props }).body.replace(/<!--[\s\S]*?-->/g, '');
+}
+
+/**
  * Renders the branded OG image. URLs carry a content hash (see Meta.svelte),
  * so the default immutable one-year cache header of ImageResponse is safe.
  */
 export async function renderOgImage(title: string, description: string, cta?: string) {
 	const fonts = await loadFonts('woff');
-	return new ImageResponse(OgImage, { fonts }, { title, description, cta });
+	return new ImageResponse(ogImageHtml({ title, description, cta }), { fonts });
 }
 
 /**
@@ -58,18 +69,14 @@ export async function renderOgImage(title: string, description: string, cta?: st
  */
 export async function renderInstagramImage(title: string, description: string, cta?: string) {
 	const fonts = await loadFonts('woff2');
-	return new TakumiImageResponse(
-		OgImage,
-		{
-			width: 1080,
-			height: 1350,
-			format: 'jpeg',
-			quality: 90,
-			fonts,
-			headers: { 'Cache-Control': 'public, max-age=3600' }
-		},
-		{ title, description, cta }
-	);
+	return new TakumiImageResponse(ogImageHtml({ title, description, cta }), {
+		width: 1080,
+		height: 1350,
+		format: 'jpeg',
+		quality: 90,
+		fonts,
+		headers: { 'Cache-Control': 'public, max-age=3600' }
+	});
 }
 
 /**
