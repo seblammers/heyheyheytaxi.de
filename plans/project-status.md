@@ -39,10 +39,10 @@ eslint clean, prettier clean.
 
 ## 2. Remaining before launch
 
-1. **Fix review items A1–A5** (section 4) – at least A1, A2 and A5 (A3 done)
+1. **Fix review items A2, A4** (section 4) – at least A2 (A1 + A3 done, A5 dropped)
 2. **Manual test on dev:** submit → story link → "In Browser speichern" → edit → save → delete;
    footer links; all static pages; email link with JS; RSS/sitemap/OG images
-3. **Review texts** (Sebastian): `/ueber`, `/impressum`, `/datenschutz` (add Resend, see A5)
+3. **Review texts** (Sebastian): `/ueber`, `/impressum`, `/datenschutz`
 4. Make sure `hallo@heyheyheytaxi.de` exists and the webhook notification arrives
 5. **Seed stories:** ≥ 3 approved stories, remove test data
 6. **Coolify prod:** env vars for `main` (Supabase, `PUBLIC_SITE_*`, Resend); decide shared vs. separate DB
@@ -50,7 +50,7 @@ eslint clean, prettier clean.
 
 ---
 
-## 3. Decisions (2026-11-14, still valid)
+## 3. Decisions (2026-11-14, extended 2026-12-05)
 
 1. Status page dropped; story link shown after submit instead.
 2. Contact: plain email `hallo@heyheyheytaxi.de`, obfuscated. No contact form.
@@ -60,6 +60,8 @@ eslint clean, prettier clean.
 6. Copy ("ausgedacht" on `/einreichen`) stays as is; `/ueber` explains the context.
 7. Test data: Sebastian, ≥ 3 stories at launch.
 8. Supabase lockdown: deferred (section 6).
+9. **Resend not named in Datenschutz** (2026-12-05): Resend is only the mail backend for
+   `hallo@`, comparable to any other email provider, so it isn't listed separately.
 
 **Impressum data:** Sebastian Lammers, c/o nussknagger GmbH, Warthestr. 1, 12051 Berlin,
 hallo@heyheyheytaxi.de
@@ -74,11 +76,11 @@ Nothing implemented yet. Suggested order: **A → B → C → D**, one PR each.
 
 | #   | Issue                                                                                                                                                                                                                                                                                                                                                                                                                                            | Where                                                                  | Fix                                                                 |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| A1  | **Edit token still lands in URLs.** `validateEditToken` is a `query()`; SvelteKit sends queries as `GET /_app/remote/…?payload=<devalue-encoded args>` (verified in kit source) → token in proxy/access logs, undoing the "token out of URL" fix.                                                                                                                                                                                                | `routes/lesen/data.remote.ts`, edit page                               | Make it a `command()` (POST). Do together with C6.                  |
+| A1  | ✅ _Fixed: `validateEditToken` is now a `command()` (POST body). C6 still open._ **Edit token still lands in URLs.** `validateEditToken` is a `query()`; SvelteKit sends queries as `GET /_app/remote/…?payload=<devalue-encoded args>` (verified in kit source) → token in proxy/access logs, undoing the "token out of URL" fix.                                                                                                               | `routes/lesen/data.remote.ts`, edit page                               | Make it a `command()` (POST). Do together with C6.                  |
 | A2  | **Delete dialog may auto-redirect.** `$effect` on `deletePost.result` – remote form results are module-level singletons and survive navigation (see comment in `PostEditForm`). After one delete, opening another edit page could immediately redirect to `/lesen`. Not yet reproduced. The `!result.success` error block is unreachable (errors throw).                                                                                         | `DeleteStoryDialog.svelte`                                             | Use `.enhance()` like `PostEditForm`.                               |
 | A3  | ✅ _Fixed: shared `#lib/utils/excerpt.ts`; OG/IG images additionally needed a fix in the render pipeline (satori-html doesn't decode entities, so `OgImage` inserts text raw and `og.ts` passes pre-rendered HTML; image URL hash got a version)._ **HTML entities shown as text.** `getPreview` strips tags but doesn't decode entities → "Tom &amp; Jerry" in cards and OG/IG images. A correct `excerpt()` already exists in `feed-utils.ts`. | `utils/preview.ts`, `server/feed-utils.ts`, `server/og.ts`, `PostCard` | One shared `excerpt()` (non-server util) used by cards, OG and RSS. |
 | A4  | `<time datetime={date.toString()}>` – invalid datetime format.                                                                                                                                                                                                                                                                                                                                                                                   | `PostCard.svelte`                                                      | `toISOString()`                                                     |
-| A5  | **Datenschutz doesn't mention Resend**, but inbound mail to `hallo@` is processed by Resend (US processor). Legal gap.                                                                                                                                                                                                                                                                                                                           | `datenschutz/+page.svelte`                                             | Sebastian to write the paragraph.                                   |
+| A5  | ❌ _Dropped (decision 9): Resend is just the mail backend, like any email provider._ ~~Datenschutz doesn't mention Resend.~~                                                                                                                                                                                                                                                                                                                     | `datenschutz/+page.svelte`                                             | –                                                                   |
 
 ### B. Data layer consolidation (no behaviour change)
 
@@ -197,5 +199,4 @@ actually used) – larger refactor.
 
 1. B2: drop the `like_count` column in the DB too?
 2. B3: move `data.remote.ts` into `src/lib/remote/` or keep it next to the routes?
-3. A5: Sebastian writes the Resend paragraph for Datenschutz?
-4. Prod DB: shared with dev or separate?
+3. Prod DB: shared with dev or separate?
