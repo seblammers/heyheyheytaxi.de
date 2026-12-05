@@ -255,11 +255,9 @@
 	--font-serif:
 		'Zilla Slab', Iowan Old Style, Apple Garamond, Baskerville, Times New Roman, Droid Serif, Times,
 		Source Serif Pro, serif, Apple Color Emoji, Segoe UI Emoji, Segoe UI Symbol;
-	--font-sans: 'sans-serif';
 	--font-mono: 'Courier', 'sans-serif';
 	--font-alt: 'Courier', 'sans-serif';
 	--font-display: var(--font-serif);
-
 	--font-heading: var(--font-serif);
 	--font-body: var(--font-serif);
 
