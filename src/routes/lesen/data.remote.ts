@@ -1,4 +1,4 @@
-import { query, form, getRequestEvent } from '$app/server';
+import { query, form, command, getRequestEvent } from '$app/server';
 import { z } from 'zod';
 import { supabase } from '#lib/server/supabase.ts';
 import { error, isHttpError } from '@sveltejs/kit';
@@ -153,7 +153,9 @@ export const getNextPostSlug = query(z.string(), async (slug) => {
 // Validate edit token for a specific post
 // On success, also returns the full post (incl. content of non-approved posts)
 // so the author can edit it – getPost withholds that content from everyone else.
-export const validateEditToken = query(
+// A command, not a query: queries send their arguments as a GET ?payload=… URL,
+// which would put the token into proxy and access logs. Commands use a POST body.
+export const validateEditToken = command(
 	z.object({
 		slug: z.string(),
 		token: z.string()
