@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import Meta from '#lib/components/Meta.svelte';
 	import PostEditForm from '#lib/components/PostEditForm.svelte';
@@ -37,7 +38,11 @@
 
 			(async () => {
 				try {
-					const result = await validateEditToken({ slug: currentSlug, token: currentToken });
+					// Untracked: a command updates its reactive `pending` counter when called. Read
+					// inside this effect, that counter would re-run the effect on every call (endless loop).
+					const result = await untrack(() =>
+						validateEditToken({ slug: currentSlug, token: currentToken })
+					);
 					tokenValidationResult = result;
 
 					// If token is invalid, remove it from localStorage
