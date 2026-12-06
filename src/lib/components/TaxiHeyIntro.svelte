@@ -9,8 +9,12 @@
 	// Each step's SVG only adds paths to the previous one, so diffing them yields
 	// one layer per step (car, left bubble, right bubble, middle "hey") that can be
 	// animated in independently while the assets stay the single source of truth.
+	// Whitespace is normalized because editors re-export identical paths with
+	// different spacing (e.g. "M47.2" vs "M 47.2"), which would break the diff.
 	function pathsOf(svg: string) {
-		return [...svg.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map((match) => match[1]);
+		return [...svg.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map((match) =>
+			match[1].replace(/([A-Za-z])\s+/g, '$1').replace(/\s+/g, ' ').trim()
+		);
 	}
 
 	const steps = [noHeySvg, heySvg, heyHeySvg, heyHeyHeySvg].map(pathsOf);

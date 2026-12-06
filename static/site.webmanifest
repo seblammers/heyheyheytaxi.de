@@ -1,6 +1,6 @@
 {
-  "name": "HeyHeyHeyTaxi",
-  "short_name": "HeyTaxi",
+  "name": "Heyheyheytaxi.de",
+  "short_name": "Hey Taxi!",
   "icons": [
     {
       "src": "/web-app-manifest-192x192.png",
@@ -15,7 +15,7 @@
       "purpose": "maskable"
     }
   ],
-  "theme_color": "#1c398e",
-  "background_color": "#ffdf20",
+  "theme_color": "#1C398E",
+  "background_color": "#FFDF20",
   "display": "standalone"
 }
