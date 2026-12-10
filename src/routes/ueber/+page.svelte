@@ -80,10 +80,15 @@
 				</ul>
 			</div>
 
-			<p class="text-sm text-foreground-alt pt-md border-t border-border-card">
-				Diese Seite ist ein privates Fan-Projekt und steht in keiner Verbindung zu den Autorinnen
-				und Autoren oder zum Verlag der Bücher.
-			</p>
+			<div class="text-sm text-foreground-alt pt-md border-t border-border-card">
+				<p>
+					Diese Seite ist ein privates Fan-Projekt und kein offizielles Angebot des mairisch
+					Verlags.
+				</p>
+
+				<p>Der Verlag findet die Idee aber toll und unterstützt sie. Danke!</p>
+				<p>Danke auch an Katja Spitzer, für ihre Unterstützung und Ermutigung.</p>
+			</div>
 		</div>
 
 		<div class="mt-lg flex flex-col sm:flex-row gap-sm justify-center">
