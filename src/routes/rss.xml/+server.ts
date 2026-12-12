@@ -8,7 +8,7 @@ import {
 	postUrl,
 	type FeedPost
 } from '#lib/server/feed-utils.ts';
-import { excerpt } from '#lib/utils/excerpt.ts';
+import { storyPreview } from '#lib/server/story-preview.ts';
 import type { RequestHandler } from './$types';
 
 const lastChange = (post: FeedPost) => post.updatedAt ?? post.createdAt;
@@ -21,7 +21,7 @@ function renderItem(post: FeedPost): string {
 			<link>${link}</link>
 			<guid isPermaLink="true">${link}</guid>
 			<pubDate>${post.createdAt.toUTCString()}</pubDate>
-			<description>${escapeXml(excerpt(post.content, 280))}</description>
+			<description>${escapeXml(storyPreview(post.content))}</description>
 			<content:encoded>${cdata(post.content)}</content:encoded>
 		</item>`;
 }

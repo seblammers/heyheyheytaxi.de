@@ -5,8 +5,7 @@ import { error } from '@sveltejs/kit';
 import { ImageResponse } from '@ethercorps/sveltekit-og';
 import { ImageResponse as TakumiImageResponse } from '@ethercorps/sveltekit-og/takumi';
 import { supabase } from '#lib/server/supabase.ts';
-import { sanitizeStoryHtml } from '#lib/server/utils/sanitize.ts';
-import { excerpt } from '#lib/utils/excerpt.ts';
+import { storyPreview } from '#lib/server/story-preview.ts';
 import OgImage from '#lib/components/OgImage.svelte';
 import zillaSlabRegular from '@fontsource/zilla-slab/files/zilla-slab-latin-400-normal.woff';
 import zillaSlabBold from '@fontsource/zilla-slab/files/zilla-slab-latin-700-normal.woff';
@@ -99,5 +98,5 @@ export async function findApprovedStory(slug: string) {
 
 	// Same teaser as the story cards, so the image shows the story's beginning
 	// Sanitized first, so the excerpt sees the same entity encoding as on the cards
-	return { title: post.title, preview: excerpt(sanitizeStoryHtml(post.content)) };
+	return { title: post.title, preview: storyPreview(post.content) };
 }
