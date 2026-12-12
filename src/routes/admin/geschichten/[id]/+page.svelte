@@ -80,7 +80,7 @@
 				alt="Instagram-Bild"
 				width="1080"
 				height="1350"
-				class="w-full max-w-sm h-auto rounded-card border border-border-card"
+				class="w-full max-w-[24rem] h-auto rounded-card border border-border-card"
 			/>
 		</div>
 	</div>
