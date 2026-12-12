@@ -57,6 +57,8 @@ Dry runs work with `SOCIAL_MODE=off` too (`?dry=1` forces dry mode). They write 
 
 ### 2026-12-12
 
+- Recovery: real token back, failed row reset to `pending` → one private toot
+  (`https://cultur.social/@heyheyheytaxi/117774713039148540`), row `sent`, `last_error` cleared.
 - Failure test: `MASTODON_TOKEN=invalid`, test story `masto-fehler-test-mxkqj4lu` → `failed` on the
   first run (1 attempt, `PermanentError: mastodon HTTP 401 … access token is invalid`, no retry).
   Alert email: waiting for Sebastian's confirmation.
