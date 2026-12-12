@@ -57,6 +57,10 @@ Dry runs work with `SOCIAL_MODE=off` too (`?dry=1` forces dry mode). They write 
 
 ### 2026-12-12
 
+- Merged into `develop`, deployed to dev (`ffb9af2`). Coolify Scheduled Task (`wget … $SOCIAL_CRON_SECRET`)
+  run once by hand in dry mode: secret expanded inside the container (no 401), same result as locally
+  with `site = dev.heyheyheytaxi.de`, all three preflights OK. Coolify masks env values in task logs
+  (`<REDACTED>`). A direct call from outside with the local secret got `401`, as intended (dev has its own secret).
 - Instagram container test (`?dry=1&igContainer=1`, local build with
   `PUBLIC_SITE_URL=https://dev.heyheyheytaxi.de`): Meta fetched
   `https://dev.heyheyheytaxi.de/ig/lesen/zahnpastataxi-mwy1qip3.jpg` and accepted the caption,
