@@ -10,16 +10,22 @@ This file is self-contained: it holds everything needed to implement, test and r
 
 ## 1. Decisions (2026-12-12)
 
-| Topic       | Decision                                                                                                                         |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Mastodon    | `https://cultur.social/@heyheyheytaxi` (Mastodon 4.7.7, 500 chars, URLs count 23; account not flagged as bot yet)                |
-| Bluesky     | `@heyheyheytaxi.de` (handle via DNS TXT, PDS on bsky.network → `BLUESKY_SERVICE=https://bsky.social`). Tests run on this account |
-| Instagram   | `EAA…` token (Facebook Login), posting already verified via curl → host `graph.facebook.com`, no token refresh                   |
-| Database    | Prod and dev share the Supabase DB → `site` column in the state table is required                                                |
-| Hashtags    | All platforms: `#taxigeschichten #heyheyheytaxi #kindergeschichten #vorlesen`                                                    |
-| Retraction  | Not now. Deleting social posts when a story is deleted is a possible future feature (§13)                                        |
-| Delay       | 30 minutes between "first seen as approved" and posting                                                                          |
-| Credentials | Variable names added to `.env` and `.env.example` (empty); Sebastian fills in the values                                         |
+| Topic             | Decision                                                                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Mastodon          | `https://cultur.social/@heyheyheytaxi` (Mastodon 4.7.7, 500 chars, URLs count 23; account not flagged as bot yet)                |
+| Bluesky           | `@heyheyheytaxi.de` (handle via DNS TXT, PDS on bsky.network → `BLUESKY_SERVICE=https://bsky.social`). Tests run on this account |
+| Instagram         | `EAA…` token (Facebook Login), posting already verified via curl → host `graph.facebook.com`, no token refresh                   |
+| Database          | Prod and dev share the Supabase DB → `site` column in the state table is required                                                |
+| Hashtags          | All platforms: `#taxigeschichten #heyheyheytaxi #kindergeschichten #vorlesen`                                                    |
+| Post text         | One shared text for all platforms; preview = the same 200-char excerpt as on the OG/IG images and story cards (§6)               |
+| Bluesky length    | Shorten preview, then title, only when over 300 graphemes; the link card shows the full preview                                  |
+| og:description    | Story pages keep the generic `storyDescription` (Mastodon card shows it)                                                         |
+| RSS excerpt       | Switches to the same 200-char preview                                                                                            |
+| SQL migration     | Sebastian runs it in the Supabase SQL editor                                                                                     |
+| Packages / branch | `vitest`, `@atproto/api`; work on `feat/social-posting` from `develop`                                                           |
+| Retraction        | Not now. Deleting social posts when a story is deleted is a possible future feature (§13)                                        |
+| Delay             | 30 minutes between "first seen as approved" and posting                                                                          |
+| Credentials       | Variable names added to `.env` and `.env.example` (empty); Sebastian fills in the values                                         |
 
 ---
 
@@ -85,14 +91,18 @@ src/lib/server/social/
   text.ts             # truncateGraphemes(), HASHTAGS, attribution line, pure
   alert.ts            # sendEmail() wrapper, one mail per failed transition
   adapters/
-    mastodon.ts       # export formatMastodon() (pure) + adapter
-    bluesky.ts        # export formatBluesky() (pure) + adapter
-    instagram.ts      # export formatInstagram() (pure) + adapter
+    mastodon.ts       # adapter: shared text + URL line
+    bluesky.ts        # adapter: shared text + link card
+    instagram.ts      # adapter: shared text + "Link in Bio" line + IG image
 src/routes/api/cron/social/+server.ts
 drizzle/migrations/add_social_deliveries.sql
 ```
 
-Pure modules (`text`, `backoff`, `format*`) must not import `$app/*`, so Vitest can run them without SvelteKit.
+Plus one small refactor outside the module: `storyPreview(rawHtml)` = `excerpt(sanitizeStoryHtml(rawHtml))`
+in `src/lib/server/story-preview.ts`, used by `og.ts` (`findApprovedStory`) **and** `social/source.ts`.
+That makes "same preview as the images" a code guarantee instead of two calls that happen to match.
+
+Pure modules (`text`, `backoff`) must not import `$app/*`, so Vitest can run them without SvelteKit.
 
 Reuse: `postUrl()` / `absoluteUrl()` from `feed-utils.ts`, `excerpt()` from `#lib/utils/excerpt.ts`,
 `sanitizeStoryHtml()`, `renderOgImage()` + `storyImageCta` (in-process thumb for Bluesky, avoids a
@@ -113,8 +123,8 @@ export interface Adapter {
 }
 ```
 
-Each adapter also exports a pure `format*()` function, so the post texts are unit-testable.
-No platform-specific `if`s outside `adapters/`: adding a platform = one adapter file + one config entry.
+The post text is built once by the pure `socialText(story)` in `text.ts` (unit-testable). Adapters
+only add their link mechanics (§6). No platform-specific `if`s outside `adapters/`: adding a platform = one adapter file + one config entry.
 
 ### Normalized story
 
@@ -124,7 +134,7 @@ export interface SocialStory {
 	slug: string;
 	title: string;
 	authorName: string | null; // CC BY-SA attribution
-	html: string; // sanitizeStoryHtml(content); each adapter cuts its own teaser via excerpt()
+	preview: string; // storyPreview(content): identical to the text on the OG/IG images
 	url: string; // postUrl(slug), absolute via PUBLIC_SITE_URL
 	createdAt: Date;
 }
@@ -215,32 +225,54 @@ container start plus refreshes; well below the createSession limits (30/5 min, 3
 
 ## 6. Adapters
 
-Common (in `text.ts`):
+### Shared text (`socialText()` in `text.ts`)
 
+Every platform posts the same text:
+
+```
+{title}
+Eine Taxi-Geschichte von {author}
+
+{preview}
+
+#taxigeschichten #heyheyheytaxi #kindergeschichten #vorlesen
+```
+
+- `preview` = `storyPreview()`, the same ≤ 200-char excerpt as on the OG/IG images and story cards.
+- Empty `authorName` → "anonym". The name is the CC BY-SA attribution; the site shows it too.
+- `HASHTAGS` (60 chars) is one constant, never truncated.
 - Language `de`.
-- Attribution line `„{title}“ – eine Taxi-Geschichte von {author}` (CC BY-SA requires the name; the
-  site shows it too). Empty `authorName` → "anonym".
-- `HASHTAGS = '#taxigeschichten #heyheyheytaxi #kindergeschichten #vorlesen'` (61 chars), identical on
-  all platforms. Never truncated: the teaser is shortened instead.
-- Licence line `Lizenz: CC BY-SA 4.0` only on Instagram, where the link to the story (which shows the
-  licence) isn't clickable. Mastodon and Bluesky link to the story page.
+- No licence line: authors grant the right to share on social media directly in the submit form, so
+  the posts don't rely on CC BY-SA terms. The name is still given, and Mastodon/Bluesky link to the
+  story page with the licence. _Assessment: defensible, not legally certain; low risk because the
+  authors gave explicit consent._
+
+The only per-platform differences are how the link gets in, because the platforms work differently:
+
+| Platform  | Text                   | Added by the adapter                                                       |
+| --------- | ---------------------- | -------------------------------------------------------------------------- |
+| Mastodon  | shared text            | `{url}` line between preview and hashtags (URLs are clickable, count 23)   |
+| Bluesky   | shared text            | nothing in the text; link card with title, preview and OG image (thumb)    |
+| Instagram | shared text as caption | `Die ganze Geschichte: Link in der Bio` line before the hashtags; IG image |
+
+**Length check** (title ≤ 200, author ≤ 100, preview ≤ 201, hashtags 60):
+
+- Instagram (2,200): always fits.
+- Mastodon (500, URL = 23): typical story ~330, fits. Only an extreme title + name combination
+  (worst case ~620) needs the fallback.
+- Bluesky (300 graphemes): separators + author line + preview + hashtags ≈ 300 **before** the title,
+  so the full shared text does not fit for typical stories. Decision: fallback rule below, Bluesky only.
+
+Fallback rule, applied only where a limit requires it: shorten the preview at a word boundary
+(`…`), then the title. Author line and hashtags are never cut.
 
 ### Mastodon (plain `fetch`)
 
 - `POST https://cultur.social/api/v1/statuses`, `Authorization: Bearer`, `Idempotency-Key: {site}:{post_id}`.
 - Body `{ status, visibility: MASTODON_VISIBILITY, language: 'de' }`. `MASTODON_VISIBILITY` defaults to
   `public`; `direct` is used for testing (only visible to the account itself).
-- Text (limit read from `GET /api/v2/instance`, cached; currently 500, URLs count 23):
-  ```
-  „{title}“ – eine Taxi-Geschichte von {author}
-
-  {teaser…}
-
-  {url}
-
-  #taxigeschichten #heyheyheytaxi #kindergeschichten #vorlesen
-  ```
-  Teaser is shortened first, then the title; URL, attribution and hashtags are never cut.
+- Text: shared text + URL line (limit read from `GET /api/v2/instance`, cached; currently 500,
+  URLs count 23). Fallback rule from §6 if a story ever exceeds it.
 - No media upload: Mastodon builds the card from the page's OG tags (already correct).
 - Errors: 401/403/422 → `PermanentError`; 429/5xx/network → retry.
 - `externalId = id`, `externalUrl = url`.
@@ -250,17 +282,11 @@ Common (in `text.ts`):
 ### Bluesky (`@atproto/api`, in `dependencies` – the runtime image only has those)
 
 - `BLUESKY_SERVICE=https://bsky.social`, `BLUESKY_IDENTIFIER=heyheyheytaxi.de`, `BLUESKY_APP_PASSWORD`.
-- Text ≤ 300 graphemes (`Intl.Segmenter` in `text.ts`):
-  ```
-  „{title}“ – eine Taxi-Geschichte von {author}
-
-  {teaser…}
-
-  #taxigeschichten #heyheyheytaxi #kindergeschichten #vorlesen
-  ```
-  Attribution + hashtags take ~110–140 graphemes, leaving ~150 for the teaser. The URL is **not** in
-  the text; the link card carries it. `RichText.detectFacets()` turns the hashtags into real tags.
-- Link card: `app.bsky.embed.external` with `uri = url`, `title`, `description = teaser`,
+- Text: shared text, ≤ 300 graphemes (`Intl.Segmenter` in `text.ts`), fallback rule from §6. The URL
+  is **not** in the text; the link card carries it. `RichText.detectFacets()` turns the hashtags into
+  real tags.
+- Link card: `app.bsky.embed.external` with `uri = url`, `title`, `description = preview` (full,
+  untruncated – so the complete preview is always visible on Bluesky, even when the text is shortened),
   `thumb` = blob from `renderOgImage(title, preview, storyImageCta)` → `arrayBuffer()` → `uploadBlob`
   (`image/png`). If the thumb fails, post the card without thumb; never fail the delivery for it.
 - Auth error → drop the cached agent, log in once more in the same run, then treat as retryable.
@@ -283,17 +309,8 @@ Common (in `text.ts`):
   2. poll `GET /{container}?fields=status_code` until `FINISHED` (max ~30 s, every 2 s); `ERROR` → `PermanentError`
   3. `POST /{IG_USER_ID}/media_publish` `{ creation_id }` → media id
   4. `GET /{media}?fields=permalink` → `externalUrl`
-- Caption (≤ 2,200 chars, links not clickable):
-  ```
-  „{title}“ – eine Taxi-Geschichte von {author}
-
-  {teaser, ~600 chars…}
-
-  Die ganze Geschichte: Link in der Bio 🚕 heyheyheytaxi.de
-  Lizenz: CC BY-SA 4.0
-
-  #taxigeschichten #heyheyheytaxi #kindergeschichten #vorlesen
-  ```
+- Caption: shared text with the line `Die ganze Geschichte: Link in der Bio` before the hashtags
+  (≤ 2,200 chars, links aren't clickable in captions).
 - Publishing limit: checked via `GET /{IG_USER_ID}/content_publishing_limit` in the preflight; with
   1 post per run it can't be hit.
 - Errors: OAuth error code 190 (token invalid/expired) → `PermanentError` + alert; codes 4/17/32/613
@@ -367,7 +384,7 @@ Coolify Scheduled Task (prod app only):
 
 ## 9. Text changes on the site
 
-- `/datenschutz` §3: one paragraph: approved stories (title, teaser, name) may be posted on our
+- `/datenschutz` §3: one paragraph: approved stories (title, preview, name) may be posted on our
   accounts on Mastodon (cultur.social), Bluesky and Instagram, with links to their privacy policies.
   Since retraction isn't automated: if you delete your story or ask us to, we delete those posts by
   hand on request (the table keeps the links in `external_url`).
@@ -379,20 +396,23 @@ Coolify Scheduled Task (prod app only):
 ## 10. Implementation steps (one PR on `feat/social-posting` → `develop`)
 
 1. **Tooling:** `npm i -D vitest`, script `"test": "vitest run"`. `npm i @atproto/api`.
-2. **Schema:** SQL file + Drizzle types. Run the SQL once on the shared Supabase DB.
-3. **Core:** `types`, `config`, `client`, `store`, `source`, `text`, `backoff`, `alert`, `dispatcher`.
-4. **Endpoint** with dry mode and preflight.
-5. **Adapters:** Mastodon → Bluesky → Instagram (one commit each).
-6. **Env docs:** `src/env.ts`, `compose.yaml` (`.env.example` already done).
-7. **Datenschutz** paragraph.
-8. `npm run check && npm run lint && npm test`, update `plans/project-status.md`.
+2. **Schema:** SQL file + Drizzle types. Sebastian runs the SQL once on the shared Supabase DB.
+3. **Shared preview:** extract `storyPreview()`, switch `og.ts` and the RSS feed to it (RSS description gets shorter: 280 → 200).
+4. **Core:** `types`, `config`, `client`, `store`, `source`, `text`, `backoff`, `alert`, `dispatcher`.
+5. **Endpoint** with dry mode and preflight.
+6. **Adapters:** Mastodon → Bluesky → Instagram (one commit each).
+7. **Env docs:** `src/env.ts`, `compose.yaml` (`.env.example` already done).
+8. **Datenschutz** paragraph.
+9. `npm run check && npm run lint && npm test`, update `plans/project-status.md`.
 
 ### Unit tests (Vitest, pure functions only)
 
 - `truncateGraphemes`: emoji/umlauts, never cuts inside a grapheme, adds `…`.
-- `formatMastodon` / `formatBluesky` / `formatInstagram`: within limits (500 / 300 graphemes / 2,200)
-  for a 200-char title and a long story; attribution and all four hashtags always present; URL present
-  on Mastodon (counted as 23); empty author → "anonym".
+- `socialText`: preview identical to `storyPreview()` output; author line and all four hashtags
+  always present; empty author → "anonym".
+- Per-platform text: within limits (500 / 300 graphemes / 2,200) for a 200-char title, 100-char name
+  and a long story; untouched when it fits; fallback cuts preview first, then title; URL present on
+  Mastodon (counted as 23).
 - `nextAttemptAt`: growth and 6 h cap.
 - Dispatcher decision logic extracted as a pure function `decide(row, story, now)` →
   `send | requeue | skip | wait`: deleted, not approved, delay not reached, due.
