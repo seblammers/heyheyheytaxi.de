@@ -57,6 +57,13 @@ Dry runs work with `SOCIAL_MODE=off` too (`?dry=1` forces dry mode). They write 
 
 ### 2026-12-12
 
+- Local dry run (`?dry=1`, site `localhost:5173`): all three platforms OK, nothing written.
+  - Mastodon: `verify_credentials` OK as `heyheyheytaxi`, limit 500, bot flag still **off**.
+  - Bluesky: login OK as `heyheyheytaxi.de` (bsky.social). Sample text shortened to 292 graphemes
+    by the fallback (preview cut, title and hashtags intact).
+  - Instagram: account `heyheyheytaxi.de`, publishing quota 1/100 (the earlier curl test).
+    Image check hit `localhost`, so not yet proof that Meta can fetch it.
+  - Seeding would mark all 3 approved stories `skipped` per platform.
 - SQL migration run by Sebastian. Verified: anon key read/insert → `42501 permission denied`;
   service-role key read → `200 []`; key's role claim is `service_role`.
 - Implementation steps 1–9 done on `feat/social-posting`. Not yet run against the DB or the platforms.
