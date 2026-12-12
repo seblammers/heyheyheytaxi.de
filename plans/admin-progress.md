@@ -13,13 +13,17 @@ Tracks `plans/admin-plan.md`. Newest log entries at the top.
 
 ## Waiting for
 
-- Push of `97a706e` (line-break fix) and docs, on Sebastian's go.
-- Dev cleanup (see log).
+- Nothing. Prod steps: plans/project-status.md §2.
 
 ## Log
 
 ### 2026-12-12
 
+- Pushed (`1c3913d`), dev redeployed with `SOCIAL_MODE=off` (verified: `{"mode":"off"}`; before the
+  redeploy it was still `live` — env changes need a redeploy). Line-break fix verified on dev with a
+  temporary released announcement (public IG image: "erste zweite dritte Zeile"), then deleted.
+- Dev cleanup: all `dev.heyheyheytaxi.de` delivery rows, the test announcement and the two rejected
+  test stories deleted. DB now: 3 approved stories, no announcements, no delivery rows.
 - Live test on dev by Sebastian (Mastodon `direct` + Bluesky, delay 0): announcement "Test einer
   Nachricht" released in the admin → one private toot and one Bluesky post, both `sent`
   (checked in the table; Bluesky post deleted, confirmed via public API; toot not public → 404).
