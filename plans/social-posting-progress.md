@@ -20,20 +20,15 @@ Tracks the implementation of `plans/social-posting-implementation.md`. Newest en
 | –   | Testing (plan §11)                                     | open   | next: local dry run                                      |
 | –   | Rollout (plan §12)                                     | open   | after site launch                                        |
 
-## Blockers / waiting for
+## Before the prod rollout (plan §12)
 
-- Nothing. SQL migration run and credentials in local `.env`.
-
-## Next: local dry run (plan §11 steps 1–3)
-
-```sh
-npm run dev
-curl -s -H "Authorization: Bearer $SOCIAL_CRON_SECRET" "localhost:5173/api/cron/social?dry=1" | jq
-# Instagram end to end without publishing (needs a public PUBLIC_SITE_URL, e.g. dev):
-curl -s -H "Authorization: Bearer $SOCIAL_CRON_SECRET" "localhost:5173/api/cron/social?dry=1&igContainer=1" | jq
-```
-
-Dry runs work with `SOCIAL_MODE=off` too (`?dry=1` forces dry mode). They write nothing.
+- [ ] Site launch: `develop` → `main`, prod env (project-status §2 steps 5–7)
+- [ ] Instagram token: Access Token Debugger shows _Expires: Never_
+- [ ] Mastodon: bot flag on (cultur.social → Preferences → Profile)
+- [ ] Instagram: site link in the bio ("Link in der Bio")
+- [ ] Datenschutz paragraph reviewed by Sebastian
+- [ ] Prod env vars (`SOCIAL_MODE=dry`, `MASTODON_VISIBILITY=public`, delay 30, own cron secret)
+- [ ] Prod scheduled task (`*/15`), then go live one platform per day
 
 ## Deviations from the plan
 
@@ -57,6 +52,8 @@ Dry runs work with `SOCIAL_MODE=off` too (`?dry=1` forces dry mode). They write 
 
 ### 2026-12-12
 
+- Dev cleaned up: `SOCIAL_MODE=off` (verified: endpoint returns `{"mode":"off"}`), test stories and
+  all `social_deliveries` rows deleted (verified: table empty), Bluesky test post deleted.
 - Bluesky test: story `test-bsky-mxkqt8sl` → private toot + public Bluesky post
   (`https://bsky.app/profile/heyheyheytaxi.de/post/3n4ijo2bw652o`). Checked via public API: shared
   text, `langs: de`, 4 hashtag facets, link card with dev URL, title, full preview and thumb.
