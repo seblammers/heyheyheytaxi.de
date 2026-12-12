@@ -57,6 +57,10 @@ Dry runs work with `SOCIAL_MODE=off` too (`?dry=1` forces dry mode). They write 
 
 ### 2026-12-12
 
+- Failure test: `MASTODON_TOKEN=invalid`, test story `masto-fehler-test-mxkqj4lu` → `failed` on the
+  first run (1 attempt, `PermanentError: mastodon HTTP 401 … access token is invalid`, no retry).
+  Alert email: waiting for Sebastian's confirmation.
+- Pushing only on request from now on (every push to `develop` deploys dev).
 - Edit test: test story edited via Geheimcode (`updated_at` 18:09) and re-approved → 3 runs, no second
   toot, row unchanged (`sent`, same id).
 - Dev Mastodon test: approved test story `mastodon-test-mxkq6hcm` → one private toot
