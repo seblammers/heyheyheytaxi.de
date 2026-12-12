@@ -6,6 +6,7 @@
 
 	const links = [
 		{ label: 'Geschichten', href: resolve('/admin/geschichten') },
+		{ label: 'Ankündigungen', href: resolve('/admin/ankuendigungen') },
 		{ label: 'Social', href: resolve('/admin/social') }
 	];
 </script>

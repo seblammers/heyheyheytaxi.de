@@ -44,7 +44,9 @@
 				</span>
 				{#if showStory}
 					<a
-						href={resolve('/admin/geschichten/[id]', { id: delivery.post_id })}
+						href={delivery.source === 'announcement'
+							? resolve('/admin/ankuendigungen/[id]', { id: delivery.post_id })
+							: resolve('/admin/geschichten/[id]', { id: delivery.post_id })}
 						class="text-taxi-blue hover:underline"
 					>
 						{delivery.slug}

@@ -13,12 +13,33 @@ Tracks `plans/admin-plan.md`. Newest log entries at the top.
 
 ## Waiting for
 
-- Visual review of `/admin/geschichten/[id]` and `/admin/social` by Sebastian.
+- Sebastian runs `drizzle/migrations/add_announcements.sql` (backward compatible: deployed code keeps working).
+- Then: runtime tests of the announcement pages and a dry run.
 
 ## Log
 
 ### 2026-12-12
 
+- Stage 3 built (not pushed, not yet run):
+  - SQL `add_announcements.sql`: table `announcements` (RLS, length checks incl. title + body ≤ 236,
+    `ready_at` set iff `ready`), column `social_deliveries.source`.
+  - Pipeline: `SocialStory` → `SocialItem` (kind, byline, url, Instagram image, CTA);
+    `getPostableItems()` / `getItemForPosting()`; text builder moved to `#lib/utils/social-text.ts`
+    (browser + server). Announcement Instagram line: "Mehr dazu: Link in der Bio".
+  - **Deviation from plan §5:** no seeding for announcements. Seeding detects a platform's first run by
+    "no rows yet", so with zero announcements every run would count as first and the first real
+    announcement would be skipped. Instead, only announcements released in the last 24 h are queued,
+    which also keeps old ones off newly enabled platforms. A manually withdrawn announcement that is
+    still queued becomes `skipped`.
+  - Admin: `/admin/ankuendigungen` (list with per-platform state), `/neu` (create draft),
+    `/[id]` (edit draft with live counter and live text preview from the same functions that post,
+    "Speichern & freigeben" with confirm, delete draft, withdraw while nothing is sent — removes unsent
+    rows so a re-release gets a fresh delay, images, deliveries with retry).
+  - Images: public `/ig/ankuendigung/[id].jpg` (released only, for Instagram), admin previews
+    `/admin/bild/ankuendigung/[id].png|jpg` (drafts too). No author, no CTA.
+  - Known limit (stories, unchanged): if a platform's first live run sees zero approved stories,
+    seeding happens on the first run that sees one, which then gets skipped. Not relevant on prod.
+- Stage 2 reviewed by Sebastian (Instagram image size fixed in `4d8f926`).
 - Stage 2 implemented (not pushed):
   - `/admin/geschichten/[id]`: social status box (mode, site, platforms, delay), deliveries per
     platform (status, attempts, error, post link, next attempt), the exact three texts with

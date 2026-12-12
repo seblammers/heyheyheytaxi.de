@@ -210,3 +210,18 @@ export async function deleteUnsentDeliveries(site: string, postId: string): Prom
 		.in('status', ['pending', 'failed', 'skipped']);
 	if (error) fail('Deleting unsent deliveries', error.message);
 }
+
+/** All deliveries of one source on this site, e.g. for the announcement list */
+export async function deliveriesForSource(
+	site: string,
+	source: SocialSource
+): Promise<DeliveryDetails[]> {
+	const { data, error } = await serviceClient()
+		.from(TABLE)
+		.select(DETAIL_COLUMNS)
+		.eq('site', site)
+		.eq('source', source)
+		.order('platform');
+	if (error) fail('Loading deliveries for source', error.message);
+	return data as DeliveryDetails[];
+}
