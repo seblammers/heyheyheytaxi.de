@@ -1,8 +1,7 @@
-import { absoluteUrl } from '#lib/server/feed-utils.ts';
 import { instagramConfig } from '../config.ts';
 import { httpError } from '../rules.ts';
-import { instagramCaption } from '../text.ts';
-import { PermanentError, RetryableError, type Adapter, type SocialStory } from '../types.ts';
+import { instagramCaption } from '#lib/utils/social-text.ts';
+import { PermanentError, RetryableError, type Adapter, type SocialItem } from '../types.ts';
 
 const TIMEOUT_MS = 30_000;
 const CONTAINER_POLL_MS = 2_000;
@@ -17,11 +16,6 @@ const TOKEN_ERROR_CODE = 190;
 type GraphError = { error?: { message?: string; code?: number; error_subcode?: number } };
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** Portrait JPEG made for the Instagram API (src/routes/ig/lesen/[slug].jpg) */
-function imageUrl(story: SocialStory): string {
-	return absoluteUrl(`/ig/lesen/${encodeURIComponent(story.slug)}.jpg`);
-}
 
 async function graph<T>(
 	method: 'GET' | 'POST',
@@ -47,10 +41,10 @@ async function graph<T>(
 	throw httpError('instagram', response.status, message, response.headers.get('retry-after'));
 }
 
-async function createContainer(story: SocialStory): Promise<string> {
+async function createContainer(item: SocialItem): Promise<string> {
 	const { id } = await graph<{ id: string }>('POST', `/${instagramConfig.userId}/media`, {
-		image_url: imageUrl(story),
-		caption: instagramCaption(story)
+		image_url: item.instagramImageUrl,
+		caption: instagramCaption(item)
 	});
 	return id;
 }
@@ -77,12 +71,12 @@ export const instagram: Adapter = {
 		return [instagramConfig.accessToken ?? ''];
 	},
 
-	async text(story) {
-		return instagramCaption(story);
+	async text(item) {
+		return instagramCaption(item);
 	},
 
-	async publish(story) {
-		const containerId = await createContainer(story);
+	async publish(item) {
+		const containerId = await createContainer(item);
 		await waitUntilFinished(containerId);
 		const { id } = await graph<{ id: string }>('POST', `/${instagramConfig.userId}/media_publish`, {
 			creation_id: containerId
@@ -100,7 +94,7 @@ export const instagram: Adapter = {
 		return { externalId: id, externalUrl: permalink };
 	},
 
-	async preflight(story, { igContainer }) {
+	async preflight(item, { igContainer }) {
 		const account = await graph<{ username?: string }>('GET', `/${instagramConfig.userId}`, {
 			fields: 'username'
 		});
@@ -114,15 +108,15 @@ export const instagram: Adapter = {
 			publishingLimit: limit.data?.[0]
 		};
 
-		if (story) {
-			const url = imageUrl(story);
+		if (item) {
+			const url = item.instagramImageUrl;
 			const image = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(TIMEOUT_MS) });
 			result.image = { url, status: image.status, type: image.headers.get('content-type') };
 
 			// Proves token, image URL and caption end to end without publishing;
 			// unpublished containers expire after 24 h
 			if (igContainer) {
-				const containerId = await createContainer(story);
+				const containerId = await createContainer(item);
 				await waitUntilFinished(containerId);
 				result.container = { id: containerId, status: 'FINISHED (not published)' };
 			}

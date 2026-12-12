@@ -1,6 +1,6 @@
 import type { SocialStatus } from '#lib/server/db/schema.ts';
 import { serviceClient } from '#lib/server/db/service.ts';
-import type { SocialPlatform, SocialStory } from './types.ts';
+import type { SocialItem, SocialPlatform, SocialSource } from './types.ts';
 
 const TABLE = 'social_deliveries';
 
@@ -9,6 +9,7 @@ export type DeliveryRow = {
 	site: string;
 	post_id: string;
 	platform: SocialPlatform;
+	source: SocialSource;
 	status: SocialStatus;
 	slug: string;
 	attempts: number;
@@ -30,7 +31,8 @@ type Patch = Partial<{
 	external_url: string | null;
 }>;
 
-const ROW_COLUMNS = 'site, post_id, platform, status, slug, attempts, claimed_at, created_at';
+const ROW_COLUMNS =
+	'site, post_id, platform, source, status, slug, attempts, claimed_at, created_at';
 
 function fail(action: string, message: string): never {
 	throw new Error(`[social] ${action} failed: ${message}`);
@@ -45,13 +47,18 @@ function updateByKey(key: Key, patch: Patch) {
 		.eq('platform', key.platform);
 }
 
-/** IDs of all stories that already have a row for this platform */
-export async function knownPostIds(site: string, platform: SocialPlatform): Promise<Set<string>> {
+/** IDs of all items of one source that already have a row for this platform */
+export async function knownPostIds(
+	site: string,
+	platform: SocialPlatform,
+	source: SocialSource
+): Promise<Set<string>> {
 	const { data, error } = await serviceClient()
 		.from(TABLE)
 		.select('post_id')
 		.eq('site', site)
-		.eq('platform', platform);
+		.eq('platform', platform)
+		.eq('source', source);
 	if (error) fail('Loading deliveries', error.message);
 	return new Set(data.map((row) => row.post_id as string));
 }
@@ -60,16 +67,17 @@ export async function knownPostIds(site: string, platform: SocialPlatform): Prom
 export async function insertDeliveries(
 	site: string,
 	platform: SocialPlatform,
-	stories: SocialStory[],
+	items: SocialItem[],
 	status: Extract<SocialStatus, 'pending' | 'skipped'>
 ): Promise<void> {
-	if (!stories.length) return;
-	const rows = stories.map((story) => ({
+	if (!items.length) return;
+	const rows = items.map((item) => ({
 		site,
 		platform,
 		status,
-		post_id: story.id,
-		slug: story.slug
+		source: item.kind,
+		post_id: item.id,
+		slug: item.slug
 	}));
 	const { error } = await serviceClient()
 		.from(TABLE)
@@ -187,4 +195,18 @@ export async function requeueDelivery(key: Key): Promise<boolean> {
 		.select('post_id');
 	if (error) fail('Requeueing delivery', error.message);
 	return data.length === 1;
+}
+
+/**
+ * Removes the not-yet-sent rows of a withdrawn announcement, so releasing it again
+ * queues fresh rows (with a fresh delay). Sent rows stay as the record of what went out.
+ */
+export async function deleteUnsentDeliveries(site: string, postId: string): Promise<void> {
+	const { error } = await serviceClient()
+		.from(TABLE)
+		.delete()
+		.eq('site', site)
+		.eq('post_id', postId)
+		.in('status', ['pending', 'failed', 'skipped']);
+	if (error) fail('Deleting unsent deliveries', error.message);
 }

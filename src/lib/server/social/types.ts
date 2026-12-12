@@ -1,19 +1,20 @@
-import type { SocialPlatform } from '#lib/server/db/schema.ts';
+import type { SocialPlatform, SocialSource } from '#lib/server/db/schema.ts';
+import type { TextItem } from '#lib/utils/social-text.ts';
 
-export type { SocialPlatform };
+export type { SocialPlatform, SocialSource };
 
-/** An approved story, prepared for posting */
-export interface SocialStory {
-	/** posts.id */
+/** A story or announcement, prepared for posting */
+export interface SocialItem extends TextItem {
+	/** posts.id or announcements.id */
 	id: string;
+	/** Story slug, or a readable label for announcements; stored in social_deliveries.slug */
 	slug: string;
-	title: string;
-	/** CC BY-SA attribution; empty names are posted as "anonym" */
-	authorName: string | null;
-	/** storyPreview(content): identical to the text on the OG/IG images */
-	preview: string;
-	/** Absolute story URL */
+	/** Absolute link target: the story page, or the announcement's link (default homepage) */
 	url: string;
+	/** Absolute, public JPEG for Instagram (Meta fetches it) */
+	instagramImageUrl: string;
+	/** Button label on the link card image; stories only */
+	imageCta?: string;
 }
 
 export type PublishResult = { externalId: string; externalUrl?: string };
@@ -48,10 +49,10 @@ export interface PreflightOptions {
 export interface Adapter {
 	name: SocialPlatform;
 	/** The exact post text, also shown in dry runs */
-	text(story: SocialStory): Promise<string>;
-	publish(story: SocialStory): Promise<PublishResult>;
+	text(item: SocialItem): Promise<string>;
+	publish(item: SocialItem): Promise<PublishResult>;
 	/** Read-only checks for dry runs: credentials, limits, image reachability */
-	preflight(story: SocialStory | undefined, options: PreflightOptions): Promise<unknown>;
+	preflight(item: SocialItem | undefined, options: PreflightOptions): Promise<unknown>;
 	/** Values that must never end up in logs or the database */
 	secrets: string[];
 }

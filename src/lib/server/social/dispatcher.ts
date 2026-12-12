@@ -8,9 +8,9 @@ import {
 	failureOutcome,
 	scrubError
 } from './rules.ts';
-import { getApprovedStories, getStoryForPosting } from './source.ts';
+import { getItemForPosting, getPostableItems, type PostingState } from './source.ts';
 import * as store from './store.ts';
-import type { Adapter, PreflightOptions, SocialPlatform, SocialStory } from './types.ts';
+import type { Adapter, PreflightOptions, SocialItem, SocialPlatform } from './types.ts';
 
 /** Politeness pause between two posts on the same platform */
 const PAUSE_MS = 1_000;
@@ -46,29 +46,40 @@ function allSecrets(): string[] {
 }
 
 /**
- * Adds rows for approved stories without one. A platform's first run marks all
- * of them `skipped`, so enabling a platform never posts the backlog.
+ * Adds rows for postable items without one.
+ * - Stories: a platform's first run marks all of them `skipped`, so enabling a
+ *   platform never posts the backlog.
+ * - Announcements: no seeding, always `pending`. getPostableItems() only returns
+ *   those released in the last 24 h, which keeps old ones off newly enabled platforms.
+ *   (Seeding would skip the very first announcement, see plans/admin-progress.md.)
  */
 async function ingest(
 	adapter: Adapter,
-	stories: SocialStory[],
+	items: SocialItem[],
 	summary: PlatformSummary,
 	dry: boolean
 ) {
-	const known = await store.knownPostIds(socialConfig.site, adapter.name);
-	const unseen = stories.filter((story) => !known.has(story.id));
-	const seeding = known.size === 0;
+	for (const source of ['story', 'announcement'] as const) {
+		const known = await store.knownPostIds(socialConfig.site, adapter.name, source);
+		const unseen = items.filter((item) => item.kind === source && !known.has(item.id));
+		const seeding = source === 'story' && known.size === 0;
 
-	if (seeding) summary.seeded = unseen.length;
-	else summary.queued = unseen.length;
-	if (!dry) {
-		await store.insertDeliveries(
-			socialConfig.site,
-			adapter.name,
-			unseen,
-			seeding ? 'skipped' : 'pending'
-		);
+		if (seeding) summary.seeded += unseen.length;
+		else summary.queued += unseen.length;
+		if (!dry) {
+			await store.insertDeliveries(
+				socialConfig.site,
+				adapter.name,
+				unseen,
+				seeding ? 'skipped' : 'pending'
+			);
+		}
 	}
+}
+
+/** "Geschichte: slug" / "Ankündigung: title" for alert emails */
+function itemLine(row: store.DeliveryRow): string {
+	return `${row.source === 'announcement' ? 'Ankündigung' : 'Geschichte'}: ${row.slug}`;
 }
 
 /** A run that crashed mid-publish may or may not have posted: a human has to check */
@@ -83,7 +94,7 @@ async function failStaleClaims(adapter: Adapter, summary: PlatformSummary) {
 		summary.failed.push(row.slug);
 		await sendAlert(`${adapter.name}: Senden unterbrochen`, [
 			`Plattform: ${adapter.name}`,
-			`Geschichte: ${row.slug}`,
+			itemLine(row),
 			'',
 			'Ein Lauf ist beim Posten abgebrochen. Bitte prüfen, ob der Post erschienen ist.',
 			'Wenn nicht: Zeile in social_deliveries auf status = pending setzen.'
@@ -94,9 +105,9 @@ async function failStaleClaims(adapter: Adapter, summary: PlatformSummary) {
 async function deliver(adapter: Adapter, row: store.DeliveryRow, summary: PlatformSummary) {
 	if (!(await store.claimDelivery(row))) return; // another run has it
 
-	let current: Awaited<ReturnType<typeof getStoryForPosting>>;
+	let current: PostingState;
 	try {
-		current = await getStoryForPosting(row.post_id);
+		current = await getItemForPosting(row.source, row.post_id);
 	} catch (error) {
 		// Nothing was posted yet, so release the claim instead of leaving it stale
 		await store.updateDelivery(row, { status: 'pending', claimed_at: null });
@@ -104,7 +115,13 @@ async function deliver(adapter: Adapter, row: store.DeliveryRow, summary: Platfo
 	}
 
 	if (current.state === 'deleted') {
-		await store.updateDelivery(row, { status: 'skipped', last_error: 'Story deleted' });
+		await store.updateDelivery(row, { status: 'skipped', last_error: 'Deleted' });
+		summary.skipped.push(row.slug);
+		return;
+	}
+	if (current.state === 'unapproved' && row.source === 'announcement') {
+		// Withdrawn by hand (the admin deletes unsent rows instead): don't post it
+		await store.updateDelivery(row, { status: 'skipped', last_error: 'Withdrawn' });
 		summary.skipped.push(row.slug);
 		return;
 	}
@@ -120,7 +137,7 @@ async function deliver(adapter: Adapter, row: store.DeliveryRow, summary: Platfo
 	}
 
 	try {
-		const result = await adapter.publish(current.story);
+		const result = await adapter.publish(current.item);
 		await store.updateDelivery(row, {
 			status: 'sent',
 			external_id: result.externalId,
@@ -150,7 +167,7 @@ async function deliver(adapter: Adapter, row: store.DeliveryRow, summary: Platfo
 			summary.failed.push(row.slug);
 			await sendAlert(`${adapter.name}: Post fehlgeschlagen`, [
 				`Plattform: ${adapter.name}`,
-				`Geschichte: ${row.slug}`,
+				itemLine(row),
 				`Versuche: ${outcome.attempts}`,
 				`Fehler: ${outcome.lastError}`,
 				'',
@@ -166,7 +183,7 @@ async function deliver(adapter: Adapter, row: store.DeliveryRow, summary: Platfo
 
 async function runPlatform(
 	adapter: Adapter,
-	stories: SocialStory[],
+	items: SocialItem[],
 	options: RunOptions
 ): Promise<PlatformSummary> {
 	const summary: PlatformSummary = {
@@ -179,7 +196,7 @@ async function runPlatform(
 		requeued: []
 	};
 
-	await ingest(adapter, stories, summary, options.dry);
+	await ingest(adapter, items, summary, options.dry);
 
 	const due = await store.dueDeliveries(socialConfig.site, adapter.name, {
 		delayMinutes: socialConfig.delayMinutes,
@@ -188,9 +205,8 @@ async function runPlatform(
 
 	if (options.dry) {
 		summary.due = due.map((row) => row.slug);
-		// Text of the next due story, or of the newest one, so there is always a sample
-		const sample =
-			stories.find((story) => story.id === due[0]?.post_id) ?? stories[stories.length - 1];
+		// Text of the next due item, or of the newest one, so there is always a sample
+		const sample = items.find((item) => item.id === due[0]?.post_id) ?? items[items.length - 1];
 		if (sample) {
 			const text = await adapter.text(sample);
 			summary.preview = { slug: sample.slug, text, length: [...text].length };
@@ -221,7 +237,7 @@ export async function runSocialPosting(options: RunOptions): Promise<RunSummary 
 		const { enabled, misconfigured } = enabledPlatforms();
 		for (const problem of misconfigured) console.error(`[social] Platform disabled, ${problem}`);
 
-		const stories = await getApprovedStories();
+		const items = await getPostableItems();
 		const summary: RunSummary = {
 			mode: options.dry ? 'dry' : 'live',
 			site: socialConfig.site,
@@ -232,7 +248,7 @@ export async function runSocialPosting(options: RunOptions): Promise<RunSummary 
 		// Platforms are independent: one failing must not stop the others
 		for (const platform of enabled) {
 			try {
-				summary.platforms[platform] = await runPlatform(adapters[platform], stories, options);
+				summary.platforms[platform] = await runPlatform(adapters[platform], items, options);
 			} catch (error) {
 				const message = scrubError(errorMessage(error), allSecrets());
 				console.error(`[social] ${platform} run failed:`, message);

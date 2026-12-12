@@ -42,6 +42,10 @@ export const socialDeliveries = pgTable(
 		site: text('site').notNull(),
 		postId: uuid('post_id').notNull(),
 		platform: text('platform', { enum: ['mastodon', 'bluesky', 'instagram'] }).notNull(),
+		// Added by drizzle/migrations/add_announcements.sql; postId is the id in that table
+		source: text('source', { enum: ['story', 'announcement'] })
+			.default('story')
+			.notNull(),
 		status: text('status', { enum: ['pending', 'sending', 'sent', 'failed', 'skipped'] })
 			.default('pending')
 			.notNull(),
@@ -64,3 +68,21 @@ export const socialDeliveries = pgTable(
 export type SocialDelivery = typeof socialDeliveries.$inferSelect;
 export type SocialPlatform = SocialDelivery['platform'];
 export type SocialStatus = SocialDelivery['status'];
+export type SocialSource = SocialDelivery['source'];
+
+// Announcements posted via the admin (drizzle/migrations/add_announcements.sql,
+// RLS on, no policies). Length limits are enforced there and in the admin form.
+export const announcements = pgTable('announcements', {
+	id: uuid('id').defaultRandom().primaryKey(),
+	title: text('title').notNull(),
+	body: text('body').notNull(),
+	linkUrl: text('link_url'),
+	status: text('status', { enum: ['draft', 'ready'] })
+		.default('draft')
+		.notNull(),
+	readyAt: timestamp('ready_at', { withTimezone: true }),
+	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+	updatedAt: timestamp('updated_at', { withTimezone: true })
+});
+
+export type Announcement = typeof announcements.$inferSelect;

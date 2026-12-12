@@ -1,7 +1,7 @@
 import { mastodonConfig, socialConfig } from '../config.ts';
 import { httpError } from '../rules.ts';
-import { MASTODON_DEFAULT_LIMIT, mastodonText } from '../text.ts';
-import type { Adapter, SocialStory } from '../types.ts';
+import { MASTODON_DEFAULT_LIMIT, mastodonText } from '#lib/utils/social-text.ts';
+import type { Adapter, SocialItem } from '../types.ts';
 
 const TIMEOUT_MS = 20_000;
 
@@ -53,11 +53,11 @@ export const mastodon: Adapter = {
 		return [mastodonConfig.token ?? ''];
 	},
 
-	async text(story: SocialStory) {
-		return mastodonText(story, story.url, await maxCharacters());
+	async text(item: SocialItem) {
+		return mastodonText(item, item.url, await maxCharacters());
 	},
 
-	async publish(story) {
+	async publish(item) {
 		const status = await json<{ id: string; url: string | null }>(
 			await request('/api/v1/statuses', {
 				method: 'POST',
@@ -65,10 +65,10 @@ export const mastodon: Adapter = {
 					// Mastodon drops repeated requests with the same key for ~1 h: a safety net
 					// on top of the database claim if a response gets lost. Scoped by site,
 					// so a dev test post can't swallow the real one.
-					'Idempotency-Key': `${socialConfig.site}:${story.id}`
+					'Idempotency-Key': `${socialConfig.site}:${item.id}`
 				},
 				body: JSON.stringify({
-					status: mastodonText(story, story.url, await maxCharacters()),
+					status: mastodonText(item, item.url, await maxCharacters()),
 					visibility: mastodonConfig.visibility,
 					language: 'de'
 				})

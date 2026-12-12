@@ -6,7 +6,7 @@ import { adapters } from '#lib/server/social/adapters/index.ts';
 import { enabledPlatforms, socialConfig } from '#lib/server/social/config.ts';
 import { socialStoryFrom } from '#lib/server/social/source.ts';
 import { deliveriesForPost } from '#lib/server/social/store.ts';
-import { platformLimits } from '#lib/server/social/text.ts';
+import { platformLimits } from '#lib/utils/social-text.ts';
 import type { SocialPlatform } from '#lib/server/social/types.ts';
 import type { Actions, PageServerLoad } from './$types';
 

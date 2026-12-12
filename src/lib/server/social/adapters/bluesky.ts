@@ -1,10 +1,9 @@
 import { AtpAgent, AtUri, RichText, XRPCError } from '@atproto/api';
-import { storyImageCta } from '#lib/seo.ts';
 import { renderOgImage } from '#lib/server/og.ts';
 import { blueskyConfig } from '../config.ts';
 import { httpError } from '../rules.ts';
-import { blueskyText } from '../text.ts';
-import { PermanentError, type Adapter, type SocialStory } from '../types.ts';
+import { blueskyText } from '#lib/utils/social-text.ts';
+import { PermanentError, type Adapter, type SocialItem } from '../types.ts';
 
 // Kept for the lifetime of the container: logging in on every run would run into
 // Bluesky's createSession limits (30 per 5 min, 300 per day). The agent refreshes
@@ -53,17 +52,17 @@ async function withSession<T>(call: (agent: AtpAgent) => Promise<T>): Promise<T>
 	}
 }
 
-/** Link card with the story's OG image; posting without thumb beats not posting */
-async function linkCard(agent: AtpAgent, story: SocialStory) {
+/** Link card with the item's OG image; posting without thumb beats not posting */
+async function linkCard(agent: AtpAgent, item: SocialItem) {
 	const external: { uri: string; title: string; description: string; thumb?: unknown } = {
-		uri: story.url,
-		title: story.title,
-		description: story.preview
+		uri: item.url,
+		title: item.title,
+		description: item.preview
 	};
 	try {
 		// Rendered in-process instead of fetching the public image URL: no round trip
 		// through the proxy, and it works before DNS points at this container
-		const image = await renderOgImage(story.title, story.preview, storyImageCta);
+		const image = await renderOgImage(item.title, item.preview, item.imageCta);
 		const bytes = new Uint8Array(await image.arrayBuffer());
 		const { data } = await agent.uploadBlob(bytes, { encoding: 'image/png' });
 		external.thumb = data.blob;
@@ -80,19 +79,19 @@ export const bluesky: Adapter = {
 		return [blueskyConfig.password ?? ''];
 	},
 
-	async text(story) {
-		return blueskyText(story);
+	async text(item) {
+		return blueskyText(item);
 	},
 
-	async publish(story) {
+	async publish(item) {
 		const { uri } = await withSession(async (agent) => {
-			const richText = new RichText({ text: blueskyText(story) });
+			const richText = new RichText({ text: blueskyText(item) });
 			// Turns the hashtags into real, clickable tags
 			await richText.detectFacets(agent);
 			return agent.post({
 				text: richText.text,
 				facets: richText.facets,
-				embed: await linkCard(agent, story),
+				embed: await linkCard(agent, item),
 				langs: ['de'],
 				createdAt: new Date().toISOString()
 			});
