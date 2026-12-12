@@ -57,6 +57,8 @@ Dry runs work with `SOCIAL_MODE=off` too (`?dry=1` forces dry mode). They write 
 
 ### 2026-12-12
 
+- Edit test: test story edited via Geheimcode (`updated_at` 18:09) and re-approved → 3 runs, no second
+  toot, row unchanged (`sent`, same id).
 - Dev Mastodon test: approved test story `mastodon-test-mxkq6hcm` → one private toot
   (`https://cultur.social/@heyheyheytaxi/117774663874939291`), row `sent` with id and URL.
   3 sequential runs + 2 parallel runs afterwards: no duplicate; one parallel run got `409 busy` (lock works).
