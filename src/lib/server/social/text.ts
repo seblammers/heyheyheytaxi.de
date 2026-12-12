@@ -98,6 +98,13 @@ export function socialText(
 	throw new Error(`Post text does not fit into ${limit} characters`);
 }
 
+/** Each platform's limit and how it counts, e.g. for the admin preview */
+export const platformLimits = {
+	mastodon: { limit: MASTODON_DEFAULT_LIMIT, measure: mastodonLength },
+	bluesky: { limit: BLUESKY_LIMIT, measure: graphemeLength },
+	instagram: { limit: INSTAGRAM_LIMIT, measure: (text: string) => [...text].length }
+} as const;
+
 export function mastodonText(story: TextStory, url: string, limit = MASTODON_DEFAULT_LIMIT) {
 	return socialText(story, { limit, linkLine: url, measure: mastodonLength });
 }
@@ -112,6 +119,6 @@ export function instagramCaption(story: TextStory) {
 	return socialText(story, {
 		limit: INSTAGRAM_LIMIT,
 		linkLine: INSTAGRAM_LINK_LINE,
-		measure: (text) => [...text].length
+		measure: platformLimits.instagram.measure
 	});
 }

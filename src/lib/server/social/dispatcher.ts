@@ -1,6 +1,4 @@
-import { bluesky } from './adapters/bluesky.ts';
-import { instagram } from './adapters/instagram.ts';
-import { mastodon } from './adapters/mastodon.ts';
+import { adapters } from './adapters/index.ts';
 import { sendAlert } from './alert.ts';
 import { enabledPlatforms, socialConfig } from './config.ts';
 import {
@@ -13,8 +11,6 @@ import {
 import { getApprovedStories, getStoryForPosting } from './source.ts';
 import * as store from './store.ts';
 import type { Adapter, PreflightOptions, SocialPlatform, SocialStory } from './types.ts';
-
-const adapters: Record<SocialPlatform, Adapter> = { mastodon, bluesky, instagram };
 
 /** Politeness pause between two posts on the same platform */
 const PAUSE_MS = 1_000;

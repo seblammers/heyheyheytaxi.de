@@ -15,15 +15,26 @@ type StoryRow = {
 // Never select author_email or edit_token_hash: nothing here needs them
 const COLUMNS = 'id, slug, title, content, author_name, status';
 
-function toSocialStory(row: StoryRow): SocialStory {
+/** Also used by the admin preview, so it shows exactly what would be posted */
+export function socialStoryFrom(post: {
+	id: string;
+	slug: string;
+	title: string;
+	authorName: string | null;
+	content: string;
+}): SocialStory {
 	return {
-		id: row.id,
-		slug: row.slug,
-		title: row.title,
-		authorName: row.author_name,
-		preview: storyPreview(row.content),
-		url: postUrl(row.slug)
+		id: post.id,
+		slug: post.slug,
+		title: post.title,
+		authorName: post.authorName,
+		preview: storyPreview(post.content),
+		url: postUrl(post.slug)
 	};
+}
+
+function toSocialStory(row: StoryRow): SocialStory {
+	return socialStoryFrom({ ...row, authorName: row.author_name });
 }
 
 /** All approved stories, oldest first (so posts go out in publication order) */

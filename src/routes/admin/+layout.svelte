@@ -4,7 +4,10 @@
 
 	let { children } = $props();
 
-	const links = [{ label: 'Geschichten', href: resolve('/admin/geschichten') }];
+	const links = [
+		{ label: 'Geschichten', href: resolve('/admin/geschichten') },
+		{ label: 'Social', href: resolve('/admin/social') }
+	];
 </script>
 
 <section class="nk-section pb-0">

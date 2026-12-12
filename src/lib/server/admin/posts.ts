@@ -76,3 +76,13 @@ export async function setPostStatus(id: string, status: PostStatus): Promise<boo
 	if (error) throw new Error(`Setting post ${id} to ${status} failed: ${error.message}`);
 	return data.length === 1;
 }
+
+export async function getPost(id: string): Promise<AdminPost | null> {
+	const { data, error } = await serviceClient()
+		.from('posts')
+		.select(COLUMNS)
+		.eq('id', id)
+		.maybeSingle();
+	if (error) throw new Error(`Loading post ${id} failed: ${error.message}`);
+	return data ? toAdminPost(data as Row) : null;
+}

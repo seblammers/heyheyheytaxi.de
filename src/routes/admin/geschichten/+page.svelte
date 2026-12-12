@@ -88,6 +88,12 @@
 						{:else}
 							<span>Keine E-Mail</span>
 						{/if}
+						<a
+							href={resolve('/admin/geschichten/[id]', { id: post.id })}
+							class="text-taxi-blue hover:underline font-medium"
+						>
+							Social-Vorschau →
+						</a>
 						{#if post.status === 'approved'}
 							<a
 								href={resolve('/lesen/[slug]', { slug: post.slug })}

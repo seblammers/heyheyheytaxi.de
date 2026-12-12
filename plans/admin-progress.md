@@ -13,12 +13,24 @@ Tracks `plans/admin-plan.md`. Newest log entries at the top.
 
 ## Waiting for
 
-- Nothing.
+- Visual review of `/admin/geschichten/[id]` and `/admin/social` by Sebastian.
 
 ## Log
 
 ### 2026-12-12
 
+- Stage 2 implemented (not pushed):
+  - `/admin/geschichten/[id]`: social status box (mode, site, platforms, delay), deliveries per
+    platform (status, attempts, error, post link, next attempt), the exact three texts with
+    count / limit, OG and Instagram image for any status (`/admin/bild/[id].png|.jpg`).
+  - `/admin/social`: all `pending`, `sending`, `failed` rows of this site, linked to the story.
+  - Action `retry`: `failed` → "Erneut versuchen", `skipped` → "Doch posten" (backlog); only from
+    those two states, so nothing sent or sending can be re-sent.
+  - Shared: `adapters/index.ts`, `socialStoryFrom()`, `platformLimits`, `DeliveryTable`, `SocialStatus`.
+  - Link "Social-Vorschau →" on every story in the list.
+- Tested against a local build: detail page 200 with counts (Mastodon 360/500, Bluesky 295/300,
+  Instagram 374/2200), images 200 (PNG 55 KB, JPEG 165 KB, `private, no-store`), images without
+  credentials 401, bad ids 404, overview 200, retry on a non-failed row 409, invalid input 400.
 - Stage 1 reviewed by Sebastian on localhost: works. Starting stage 2.
 - Stage 0 + 1 implemented on `feat/admin` (not pushed):
   - `src/hooks.server.ts`: Basic Auth for `/admin*`, 404 without env vars, `no-store` + `noindex`

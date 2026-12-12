@@ -135,3 +135,56 @@ export async function staleSending(
 	if (error) fail('Loading stale deliveries', error.message);
 	return data as DeliveryRow[];
 }
+
+// --- Admin (plans/admin-plan.md §4) ---
+
+/** Everything the admin shows about a delivery */
+export type DeliveryDetails = DeliveryRow & {
+	external_url: string | null;
+	last_error: string | null;
+	next_attempt_at: string;
+	sent_at: string | null;
+};
+
+const DETAIL_COLUMNS = `${ROW_COLUMNS}, external_url, last_error, next_attempt_at, sent_at`;
+
+export async function deliveriesForPost(site: string, postId: string): Promise<DeliveryDetails[]> {
+	const { data, error } = await serviceClient()
+		.from(TABLE)
+		.select(DETAIL_COLUMNS)
+		.eq('site', site)
+		.eq('post_id', postId)
+		.order('platform');
+	if (error) fail('Loading deliveries for post', error.message);
+	return data as DeliveryDetails[];
+}
+
+/** Rows that need attention or are about to go out, newest first */
+export async function openDeliveries(site: string): Promise<DeliveryDetails[]> {
+	const { data, error } = await serviceClient()
+		.from(TABLE)
+		.select(DETAIL_COLUMNS)
+		.eq('site', site)
+		.in('status', ['failed', 'sending', 'pending'])
+		.order('created_at', { ascending: false })
+		.limit(100);
+	if (error) fail('Loading open deliveries', error.message);
+	return data as DeliveryDetails[];
+}
+
+/**
+ * Queues a failed or skipped row again, due right away (the posting delay counts
+ * from first sight, which lies in the past). Only from those two states, so a
+ * click can never re-send something that was sent or is being sent.
+ */
+export async function requeueDelivery(key: Key): Promise<boolean> {
+	const { data, error } = await updateByKey(key, {
+		status: 'pending',
+		next_attempt_at: new Date().toISOString(),
+		claimed_at: null
+	})
+		.in('status', ['failed', 'skipped'])
+		.select('post_id');
+	if (error) fail('Requeueing delivery', error.message);
+	return data.length === 1;
+}
