@@ -37,8 +37,8 @@
 			if (!(await submit())) return;
 			removeToken(slug);
 			open = false;
-			// Redirect to story list with success message
-			await goto(resolve('/lesen?deleted=true'));
+			// Redirect to the delete confirmation page
+			await goto(resolve('/geloescht'));
 		} catch (error) {
 			// Server errors (wrong token, missing story) carry a German message from data.remote.ts
 			errorMessage = isHttpError(error)

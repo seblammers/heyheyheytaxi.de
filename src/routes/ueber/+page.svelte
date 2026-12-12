@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Meta from '#lib/components/Meta.svelte';
+	import StoryActions from '#lib/components/StoryActions.svelte';
 	import { pageSeo } from '#lib/seo.ts';
 	import coverBook01 from '#lib/assets/cover_book-01.webp';
 	import coverBook02 from '#lib/assets/cover_book-02.webp';
@@ -91,11 +92,6 @@
 			</div>
 		</div>
 
-		<div class="mt-lg flex flex-col sm:flex-row gap-sm justify-center">
-			<a href={resolve('/lesen')} class="nk-button nk-button-primary"> Geschichten lesen </a>
-			<a href={resolve('/einreichen')} class="nk-button nk-button-secondary">
-				Geschichte einreichen
-			</a>
-		</div>
+		<StoryActions class="mt-lg justify-center" />
 	</div>
 </section>

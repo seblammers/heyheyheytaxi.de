@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import Meta from '#lib/components/Meta.svelte';
+	import StoryActions from '#lib/components/StoryActions.svelte';
 	import { page } from '$app/state';
 
 	type ErrorCopy = { title: string; text: string };
@@ -63,11 +63,6 @@
 			<p class="p-sm bg-destructive/10 text-destructive rounded-card">{detail}</p>
 		{/if}
 		<p class="text-xl">Magst du stattdessen:</p>
-		<div class="flex flex-col sm:flex-row gap-sm mt-md">
-			<a href={resolve('/lesen')} class="nk-button nk-button-primary"> Geschichten lesen </a>
-			<a href={resolve('/einreichen')} class="nk-button nk-button-secondary">
-				Geschichte einreichen
-			</a>
-		</div>
+		<StoryActions class="mt-md" />
 	</div>
 </section>

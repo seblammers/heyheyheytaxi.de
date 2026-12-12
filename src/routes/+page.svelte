@@ -3,6 +3,7 @@
 	import Meta from '#lib/components/Meta.svelte';
 	import { pageSeo } from '#lib/seo.ts';
 	import TaxiHeyIntro from '#lib/components/TaxiHeyIntro.svelte';
+	import StoryActions from '#lib/components/StoryActions.svelte';
 </script>
 
 <Meta {...pageSeo('home')} />
@@ -21,11 +22,6 @@
 			Du weißt nicht, worum es geht?
 			<a href={resolve('/ueber')}>Hier erklären wir dir, was los ist.</a>
 		</p>
-		<div class="flex flex-col sm:flex-row gap-sm mt-md">
-			<a href={resolve('/lesen')} class="nk-button nk-button-primary"> Geschichten lesen </a>
-			<a href={resolve('/einreichen')} class="nk-button nk-button-secondary">
-				Geschichte einreichen
-			</a>
-		</div>
+		<StoryActions class="mt-md" />
 	</div>
 </section>
