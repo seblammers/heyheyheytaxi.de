@@ -9,7 +9,7 @@ Tracks the implementation of `plans/social-posting-implementation.md`. Newest en
 | #   | Step (plan §10)                                        | Status | Notes                                                    |
 | --- | ------------------------------------------------------ | ------ | -------------------------------------------------------- |
 | 1   | Tooling: Vitest, `@atproto/api`                        | done   | `npm test` = `vitest run`                                |
-| 2   | Schema: SQL file + Drizzle types                       | done   | **SQL not run yet** (Sebastian, Supabase SQL editor)     |
+| 2   | Schema: SQL file + Drizzle types                       | done   | SQL run, anon access denied (verified)                   |
 | 3   | Shared preview: `storyPreview()`, `og.ts` + RSS        | done   | RSS description 280 → 200 chars                          |
 | 4   | Core modules                                           | done   | 22 unit tests (text, rules)                              |
 | 5   | Endpoint `/api/cron/social` with dry mode + preflight  | done   | 401 / off / 500 paths checked against a local build      |
@@ -22,10 +22,7 @@ Tracks the implementation of `plans/social-posting-implementation.md`. Newest en
 
 ## Blockers / waiting for
 
-- Run `drizzle/migrations/add_social_deliveries.sql` in the Supabase SQL editor, then check the anon
-  key can't read the table (curl at the bottom of the file).
-- Credentials in local `.env`: all social values, `SUPABASE_SERVICE_ROLE_KEY`, `SOCIAL_CRON_SECRET`,
-  version in `INSTAGRAM_GRAPH_URL`.
+- Nothing. SQL migration run and credentials in local `.env`.
 
 ## Next: local dry run (plan §11 steps 1–3)
 
@@ -60,6 +57,8 @@ Dry runs work with `SOCIAL_MODE=off` too (`?dry=1` forces dry mode). They write 
 
 ### 2026-12-12
 
+- SQL migration run by Sebastian. Verified: anon key read/insert → `42501 permission denied`;
+  service-role key read → `200 []`; key's role claim is `service_role`.
 - Implementation steps 1–9 done on `feat/social-posting`. Not yet run against the DB or the platforms.
 - Decisions: Bluesky fallback (a), og:description unchanged, RSS uses the shared preview,
   Sebastian runs the SQL, Vitest + `@atproto/api` OK, branch `feat/social-posting`.
