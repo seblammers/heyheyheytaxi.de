@@ -57,6 +57,10 @@ Dry runs work with `SOCIAL_MODE=off` too (`?dry=1` forces dry mode). They write 
 
 ### 2026-12-12
 
+- Bluesky test: story `test-bsky-mxkqt8sl` → private toot + public Bluesky post
+  (`https://bsky.app/profile/heyheyheytaxi.de/post/3n4ijo2bw652o`). Checked via public API: shared
+  text, `langs: de`, 4 hashtag facets, link card with dev URL, title, full preview and thumb.
+  Login reuse not verified: Coolify CLI token lacks `read:sensitive` for app logs.
 - Bluesky enabled on dev (`mastodon,bluesky`): first run seeded all 5 approved stories (3 real + 2
   Mastodon test stories) as `skipped`; Mastodon unaffected, nothing posted.
 - Recovery: real token back, failed row reset to `pending` → one private toot
