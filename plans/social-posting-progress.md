@@ -57,6 +57,11 @@ Dry runs work with `SOCIAL_MODE=off` too (`?dry=1` forces dry mode). They write 
 
 ### 2026-12-12
 
+- Instagram container test (`?dry=1&igContainer=1`, local build with
+  `PUBLIC_SITE_URL=https://dev.heyheyheytaxi.de`): Meta fetched
+  `https://dev.heyheyheytaxi.de/ig/lesen/zahnpastataxi-mwy1qip3.jpg` and accepted the caption,
+  container `17856974124697334` reached `FINISHED`, not published (quota still 1/100). Proves token,
+  image URL and caption end to end. Links used the dev domain as expected.
 - Local dry run (`?dry=1`, site `localhost:5173`): all three platforms OK, nothing written.
   - Mastodon: `verify_credentials` OK as `heyheyheytaxi`, limit 500, bot flag still **off**.
   - Bluesky: login OK as `heyheyheytaxi.de` (bsky.social). Sample text shortened to 292 graphemes
