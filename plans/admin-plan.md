@@ -87,13 +87,68 @@ src/lib/server/admin/posts.ts           # queries via the service-role client
 
 ## 5. Stage 3 – Announcements
 
-Depends on the open decisions (§7). Sketch:
+Decided 2026-12-12: no second line, generated image, hard length limit, posted "now + delay",
+same hashtags, social media only (no news page, no RSS).
 
-- Table `announcements` (RLS on, no policies), `social_deliveries.source` column (`story` / `announcement`).
-- `/admin/ankuendigungen`: list, create/edit form with live preview of all three texts and the image,
-  "Freigeben" sets it ready. Posting through the existing dispatcher, same delay, seeding and retries.
+**Post format** (same mechanics as stories, without the author line):
 
----
+```
+{title}
+
+{body}
+
+{link: Mastodon URL / Bluesky card / Instagram "Die ganze Geschichte: Link in der Bio"}
+
+#taxigeschichten #heyheyheytaxi #kindergeschichten #vorlesen
+```
+
+The Instagram link line needs different wording for announcements (e.g. "Mehr: Link in der Bio");
+decide during implementation.
+
+**Hard limit:** Bluesky is the tightest: `title + "\n\n" + body + "\n\n" + hashtags (60)` ≤ 300
+graphemes → **title + body ≤ 236 graphemes**. Additionally **body ≤ 200**, the same space the story
+preview has on the image. Enforced in three places: live counter in the form, server-side validation
+in the form action, `check` constraint in the table. Announcements are never shortened.
+
+**Image:** the existing `OgImage` card with title and body, **without** author and CTA (the component
+already makes the CTA optional). Rendered by `/og/ankuendigung/[id].png` and `/ig/ankuendigung/[id].jpg`,
+served only for released announcements (Instagram fetches the JPEG publicly), plus admin preview routes.
+
+**Data:**
+
+```sql
+create table public.announcements (
+  id          uuid primary key default gen_random_uuid(),
+  title       text not null,
+  body        text not null,
+  link_url    text,                       -- optional, default: homepage
+  status      text not null default 'draft' check (status in ('draft','ready')),
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz,
+  check (char_length(body) <= 200 and char_length(title) + char_length(body) <= 236)
+);
+alter table public.announcements enable row level security;
+revoke all on public.announcements from anon, authenticated;
+
+alter table public.social_deliveries add column source text not null default 'story'
+  check (source in ('story','announcement'));
+```
+
+(`char_length` counts code points, which is never less than graphemes, so the constraint is a
+safe upper bound; the form counts graphemes for the exact display.)
+
+**Pipeline changes:**
+
+- `SocialStory` becomes a general item with `source`, optional author line, link URL and image paths.
+- `source.ts` loads ready announcements too; the re-check before posting reads the right table.
+- Seeding per `(site, source, platform)`, so enabling a platform later never posts old announcements.
+- Delay: the existing `SOCIAL_DELAY_MINUTES` (30), counted from the first run that sees the
+  announcement as `ready`, so it goes out after 30–45 min. Until then, setting it back to `draft` stops it.
+- Editing after it was sent doesn't post again (same as stories).
+
+**Admin:** `/admin/ankuendigungen`: list with status and per-platform delivery state; form with
+title, body, optional link, live counter, live preview of the three texts and the image;
+"Freigeben" (draft → ready), "Zurückziehen" (ready → draft, only while nothing is sent).
 
 ## 6. Testing
 
@@ -106,12 +161,12 @@ Depends on the open decisions (§7). Sketch:
   5. `curl -I` shows `no-store` and `noindex`; `robots.txt` on prod disallows `/admin`.
 - After testing: remove the admin vars from dev.
 
-## 7. Open decisions for announcements (from the earlier discussion)
+## 7. Decisions on announcements (2026-12-12)
 
-1. ~~Where to write~~ → admin section (decided).
-2. Second line instead of the author ("Neues von Hey, hey, hey, Taxi!", other, none)?
-3. Image: generated yellow card, or own image per announcement?
-4. Length: hard limit so nothing is shortened, or shorten like stories?
-5. Scheduling (`publish_at`)?
-6. Hashtags: same four as stories?
-7. Show announcements on the site (news page, RSS)?
+1. Where to write: admin section.
+2. Second line: none.
+3. Image: generated card with title and body, no author, no CTA.
+4. Length: hard limit (title + body ≤ 236, body ≤ 200), never shortened.
+5. Timing: now + delay (30 min), no scheduling field.
+6. Hashtags: same four as stories.
+7. Social media only: no news page, no RSS.

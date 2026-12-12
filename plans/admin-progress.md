@@ -13,11 +13,13 @@ Tracks `plans/admin-plan.md`. Newest log entries at the top.
 
 ## Waiting for
 
-- Decisions on announcements (plan §7, points 2–7).
+- Go to start with stage 0 (auth) + stage 1 (moderation).
 
 ## Log
 
 ### 2026-12-12
 
+- Announcement decisions recorded (plan §5, §7): no second line, generated image without author/CTA,
+  hard limit, now + 30 min, same hashtags, social media only.
 - Decided: Basic Auth in the app (option C), admin on prod under `/admin`, stages moderation →
   social preview → announcements. Plan written.
