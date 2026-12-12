@@ -13,13 +13,13 @@ Tracks `plans/admin-plan.md`. Newest log entries at the top.
 
 ## Waiting for
 
-- Visual review of `/admin/geschichten` by Sebastian (needs `ADMIN_USERNAME` / `ADMIN_PASSWORD` in `.env`).
-- Real approve/reject test with a test story (changes the shared DB).
+- Nothing.
 
 ## Log
 
 ### 2026-12-12
 
+- Stage 1 reviewed by Sebastian on localhost: works. Starting stage 2.
 - Stage 0 + 1 implemented on `feat/admin` (not pushed):
   - `src/hooks.server.ts`: Basic Auth for `/admin*`, 404 without env vars, `no-store` + `noindex`
     headers, failed attempts rate-limited (new `isRateLimited()` peek, only failures count).
