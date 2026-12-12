@@ -81,14 +81,14 @@ Coolify Scheduled Task (*/15, prod container)
 
 ```
 src/lib/server/social/
-  types.ts            # SocialStory, Adapter, PublishResult, SkipDelivery, PermanentError
-  config.ts           # reads $app/env/private, returns enabled adapters + mode
+  types.ts            # SocialStory, Adapter, PublishResult, SkipDelivery, PermanentError, RetryableError
+  config.ts           # reads $app/env/private (parsed in src/env.ts), enabled platforms
   client.ts           # service-role supabase client (private env, only used here)
   store.ts            # all queries on social_deliveries
   source.ts           # getApprovedStories(): SocialStory[]
-  dispatcher.ts       # run({ dry })
-  backoff.ts          # nextAttemptAt(attempts), pure
-  text.ts             # truncateGraphemes(), HASHTAGS, attribution line, pure
+  dispatcher.ts       # runSocialPosting({ dry, igContainer })
+  rules.ts            # backoff, failure outcome, HTTP error mapping, secret scrubbing; pure
+  text.ts             # shared text, length fallback, per-platform limits; pure
   alert.ts            # sendEmail() wrapper, one mail per failed transition
   adapters/
     mastodon.ts       # adapter: shared text + URL line
@@ -102,7 +102,7 @@ Plus one small refactor outside the module: `storyPreview(rawHtml)` = `excerpt(s
 in `src/lib/server/story-preview.ts`, used by `og.ts` (`findApprovedStory`) **and** `social/source.ts`.
 That makes "same preview as the images" a code guarantee instead of two calls that happen to match.
 
-Pure modules (`text`, `backoff`) must not import `$app/*`, so Vitest can run them without SvelteKit.
+Pure modules (`text`, `rules`) must not import `$app/*`, so Vitest can run them without SvelteKit.
 
 Reuse: `postUrl()` / `absoluteUrl()` from `feed-utils.ts`, `excerpt()` from `#lib/utils/excerpt.ts`,
 `sanitizeStoryHtml()`, `renderOgImage()` + `storyImageCta` (in-process thumb for Bluesky, avoids a
@@ -413,10 +413,11 @@ Coolify Scheduled Task (prod app only):
 - Per-platform text: within limits (500 / 300 graphemes / 2,200) for a 200-char title, 100-char name
   and a long story; untouched when it fits; fallback cuts preview first, then title; URL present on
   Mastodon (counted as 23).
-- `nextAttemptAt`: growth and 6 h cap.
-- Dispatcher decision logic extracted as a pure function `decide(row, story, now)` →
-  `send | requeue | skip | wait`: deleted, not approved, delay not reached, due.
-- Error mapping per adapter (HTTP status / Graph error code → class) with a mocked `fetch`.
+- `backoffMs` / `failureOutcome`: growth, 6 h cap, permanent vs. temporary, max attempts,
+  `Retry-After`, secrets scrubbed from `last_error`.
+- `httpError` / `parseRetryAfter`: 408/429/5xx temporary, other 4xx permanent.
+- Not unit-tested (needs the DB or the platforms; covered by dry mode and §11): the dispatcher's
+  claim / re-check / requeue flow, the adapters' API calls.
 
 No DB integration tests: the shared Supabase DB plus dry mode covers that (§11).
 
