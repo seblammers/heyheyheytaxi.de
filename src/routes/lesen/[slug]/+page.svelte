@@ -86,7 +86,7 @@
 
 			<div class="mt-xl flex flex-col sm:flex-row justify-center gap-sm text-center">
 				<a href={resolve('/einreichen')} class="nk-button nk-button-primary">
-					Deine eigene Geschichte einreichen
+					Geschichte einreichen
 				</a>
 
 				{#if nextSlug}
