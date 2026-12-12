@@ -13,13 +13,15 @@ Tracks `plans/admin-plan.md`. Newest log entries at the top.
 
 ## Waiting for
 
-- Browser review of `/admin/ankuendigungen` by Sebastian.
 - Live test on dev (needs push + deploy): one announcement to Mastodon (direct) and Bluesky.
 
 ## Log
 
 ### 2026-12-12
 
+- Browser review on localhost by Sebastian: all good. `feat/admin` fast-forwarded into `develop`,
+  pushed, dev deployed (`0832883`). On dev: `/admin` without credentials → 401, robots still
+  disallow all, dry run OK (Mastodon + Bluesky, 3 stories would be seeded, nothing queued).
 - `add_announcements.sql` run by Sebastian. Verified: anon read/insert on `announcements` → `42501`;
   DB rejects title + body = 237 (`23514`); `social_deliveries.source` exists.
 - Local build, full flow: list / new form 200; body 201 chars → 400 "höchstens 200"; `ftp://` link →
