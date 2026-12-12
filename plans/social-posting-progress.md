@@ -57,6 +57,8 @@ Dry runs work with `SOCIAL_MODE=off` too (`?dry=1` forces dry mode). They write 
 
 ### 2026-12-12
 
+- Dev live, Mastodon only (`direct`, delay 0): first run seeded 3 stories as `skipped`, nothing posted
+  (checked in the table). `.env.dev` holds the dev cron secret, so runs can be triggered from here.
 - Merged into `develop`, deployed to dev (`ffb9af2`). Coolify Scheduled Task (`wget … $SOCIAL_CRON_SECRET`)
   run once by hand in dry mode: secret expanded inside the container (no 401), same result as locally
   with `site = dev.heyheyheytaxi.de`, all three preflights OK. Coolify masks env values in task logs
