@@ -13,13 +13,23 @@ Tracks `plans/admin-plan.md`. Newest log entries at the top.
 
 ## Waiting for
 
-- Sebastian runs `drizzle/migrations/add_announcements.sql` (backward compatible: deployed code keeps working).
-- Then: runtime tests of the announcement pages and a dry run.
+- Browser review of `/admin/ankuendigungen` by Sebastian.
+- Live test on dev (needs push + deploy): one announcement to Mastodon (direct) and Bluesky.
 
 ## Log
 
 ### 2026-12-12
 
+- `add_announcements.sql` run by Sebastian. Verified: anon read/insert on `announcements` → `42501`;
+  DB rejects title + body = 237 (`23514`); `social_deliveries.source` exists.
+- Local build, full flow: list / new form 200; body 201 chars → 400 "höchstens 200"; `ftp://` link →
+  400; create → redirect to the draft; preview shows "Mehr dazu: Link in der Bio"; admin images 200
+  (PNG 23 KB, JPEG 70 KB); public IG image 404 as draft, 200 after release; save, release (DB:
+  `ready` + `ready_at`); save / delete after release → 409; dry run: `queued: 1` on all three
+  platforms with the expected texts (no second line, link line per platform); withdraw → `draft`,
+  `ready_at` null, public image 404 again; delete → redirect to list, row gone.
+- Test artefacts: SvelteKit answers form actions as JSON unless `Accept: text/html` (redirect shows as
+  `"type":"redirect"`), and curl without a body gets 415. Browsers are unaffected.
 - Stage 3 built (not pushed, not yet run):
   - SQL `add_announcements.sql`: table `announcements` (RLS, length checks incl. title + body ≤ 236,
     `ready_at` set iff `ready`), column `social_deliveries.source`.
