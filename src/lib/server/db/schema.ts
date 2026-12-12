@@ -1,4 +1,13 @@
-import { pgTable, uuid, text, timestamp, integer, pgEnum } from 'drizzle-orm/pg-core';
+import {
+	pgTable,
+	uuid,
+	text,
+	timestamp,
+	integer,
+	pgEnum,
+	primaryKey,
+	index
+} from 'drizzle-orm/pg-core';
 
 export const postStatusEnum = pgEnum('post_status', ['pending', 'approved', 'rejected']);
 
@@ -22,3 +31,36 @@ export type NewPost = typeof posts.$inferInsert;
 
 // Shape that is safe to send to the browser – never includes email or token hash
 export type PublicPost = Omit<Post, 'authorEmail' | 'editTokenHash'>;
+
+// Social auto-posting state, one row per story and platform.
+// Created by drizzle/migrations/add_social_deliveries.sql (RLS on, no policies:
+// only the service-role client in #lib/server/social may access it).
+// No FK to posts on purpose: rows outlive deleted stories.
+export const socialDeliveries = pgTable(
+	'social_deliveries',
+	{
+		site: text('site').notNull(),
+		postId: uuid('post_id').notNull(),
+		platform: text('platform', { enum: ['mastodon', 'bluesky', 'instagram'] }).notNull(),
+		status: text('status', { enum: ['pending', 'sending', 'sent', 'failed', 'skipped'] })
+			.default('pending')
+			.notNull(),
+		slug: text('slug').notNull(),
+		externalId: text('external_id'),
+		externalUrl: text('external_url'),
+		attempts: integer('attempts').default(0).notNull(),
+		lastError: text('last_error'),
+		nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).defaultNow().notNull(),
+		claimedAt: timestamp('claimed_at', { withTimezone: true }),
+		sentAt: timestamp('sent_at', { withTimezone: true }),
+		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+	},
+	(table) => [
+		primaryKey({ columns: [table.site, table.postId, table.platform] }),
+		index('social_deliveries_due').on(table.site, table.status, table.nextAttemptAt)
+	]
+);
+
+export type SocialDelivery = typeof socialDeliveries.$inferSelect;
+export type SocialPlatform = SocialDelivery['platform'];
+export type SocialStatus = SocialDelivery['status'];
