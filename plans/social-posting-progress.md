@@ -57,6 +57,9 @@ Dry runs work with `SOCIAL_MODE=off` too (`?dry=1` forces dry mode). They write 
 
 ### 2026-12-12
 
+- Dev Mastodon test: approved test story `mastodon-test-mxkq6hcm` → one private toot
+  (`https://cultur.social/@heyheyheytaxi/117774663874939291`), row `sent` with id and URL.
+  3 sequential runs + 2 parallel runs afterwards: no duplicate; one parallel run got `409 busy` (lock works).
 - Dev live, Mastodon only (`direct`, delay 0): first run seeded 3 stories as `skipped`, nothing posted
   (checked in the table). `.env.dev` holds the dev cron secret, so runs can be triggered from here.
 - Merged into `develop`, deployed to dev (`ffb9af2`). Coolify Scheduled Task (`wget … $SOCIAL_CRON_SECRET`)
