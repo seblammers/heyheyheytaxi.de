@@ -49,7 +49,11 @@ function loadFonts(format: FontFormat) {
  * Svelte adds around {@html} (needed for unescaped text, see OgImage.svelte).
  */
 function ogImageHtml(props: ComponentProps<typeof OgImage>): string {
-	return render(OgImage, { props }).body.replace(/<!--[\s\S]*?-->/g, '');
+	// satori-html drops line breaks inside text instead of treating them as spaces,
+	// so "Zeile\nZeile" would render as "ZeileZeile" (announcements are multi-line)
+	const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
+	const text = { ...props, title: oneLine(props.title), description: oneLine(props.description) };
+	return render(OgImage, { props: text }).body.replace(/<!--[\s\S]*?-->/g, '');
 }
 
 /**

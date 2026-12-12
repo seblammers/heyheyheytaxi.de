@@ -19,6 +19,10 @@ Tracks `plans/admin-plan.md`. Newest log entries at the top.
 
 ### 2026-12-12
 
+- Fix: line breaks in announcements vanished on the images ("Zeile\nZeile" → "ZeileZeile", satori-html
+  drops them). `ogImageHtml()` now collapses all whitespace to single spaces for title and text;
+  covers admin previews, the public Instagram image and the Bluesky thumbnail. Checked visually with
+  a 3-line test announcement. Post texts keep their line breaks.
 - Browser review on localhost by Sebastian: all good. `feat/admin` fast-forwarded into `develop`,
   pushed, dev deployed (`0832883`). On dev: `/admin` without credentials → 401, robots still
   disallow all, dry run OK (Mastodon + Bluesky, 3 stories would be seeded, nothing queued).
