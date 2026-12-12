@@ -57,11 +57,13 @@ Dry runs work with `SOCIAL_MODE=off` too (`?dry=1` forces dry mode). They write 
 
 ### 2026-12-12
 
+- Bluesky enabled on dev (`mastodon,bluesky`): first run seeded all 5 approved stories (3 real + 2
+  Mastodon test stories) as `skipped`; Mastodon unaffected, nothing posted.
 - Recovery: real token back, failed row reset to `pending` → one private toot
   (`https://cultur.social/@heyheyheytaxi/117774713039148540`), row `sent`, `last_error` cleared.
 - Failure test: `MASTODON_TOKEN=invalid`, test story `masto-fehler-test-mxkqj4lu` → `failed` on the
   first run (1 attempt, `PermanentError: mastodon HTTP 401 … access token is invalid`, no retry).
-  Alert email: waiting for Sebastian's confirmation.
+  Alert email arrived (confirmed by Sebastian).
 - Pushing only on request from now on (every push to `develop` deploys dev).
 - Edit test: test story edited via Geheimcode (`updated_at` 18:09) and re-approved → 3 runs, no second
   toot, row unchanged (`sent`, same id).
