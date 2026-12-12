@@ -33,7 +33,14 @@ eslint clean, prettier clean.
 - Resend inbound webhook: mail to `hallo@` triggers a notification email
 - Nav/Footer grouped by intent, morphing taxi logo, animated intro on home
 - Docker/Coolify setup (Node 22 LTS), SvelteKit 3 + Vite 8
-- Moderation: manually via Supabase dashboard
+- Moderation: admin section `/admin` (HTTP Basic Auth, `ADMIN_USERNAME` / `ADMIN_PASSWORD`, 404
+  without them): stories by status in the real `PostCard`, approve / reject / reopen
+  (plans/admin-plan.md)
+- Social posting to Mastodon, Bluesky, Instagram via `/api/cron/social` (Coolify scheduled task),
+  one shared text, 30 min delay, retries, alert emails; social preview and retry in the admin
+  (plans/social-posting-implementation.md, progress in plans/social-posting-progress.md)
+- Announcements written in the admin and posted through the same pipeline
+- Vitest unit tests (`npm test`)
 
 ---
 
@@ -45,8 +52,11 @@ eslint clean, prettier clean.
 3. ✅ **Review texts** (Sebastian): `/ueber`, `/impressum`, `/datenschutz`
 4. ✅ Make sure `hallo@heyheyheytaxi.de` exists and the webhook notification arrives
 5. **Seed stories:** ≥ 3 approved stories, remove test data
-6. **Coolify prod:** env vars for `main` (Supabase, `PUBLIC_SITE_*`, Resend); decide shared vs. separate DB
+6. **Coolify prod:** env vars for `main` (Supabase, `PUBLIC_SITE_*`, Resend, `ADMIN_*`,
+   `SUPABASE_SERVICE_ROLE_KEY`); DB is shared with dev (decided 2026-12-12)
 7. **Merge `develop` → `main`**
+8. **Remove `ADMIN_*` from dev** after the launch: shared DB, so only prod gets an admin
+9. **Social posting rollout** on prod: checklist in plans/social-posting-progress.md
 
 ---
 
@@ -152,7 +162,7 @@ Nothing implemented yet. Suggested order: **A → B → C → D**, one PR each.
 
 - Report/Melde button (`ae1c8d23`) – contact email covers reports until then
 - Accessibility audit (`b9a7ab79`) – skip link, focus management, aria-live for async loading
-- Admin/moderation UI, notification on new submission
+- Notification on new submission (admin UI exists since 2026-12-12)
 - Rate limiter is in-memory, per instance (fine for one container)
 - Supabase lockdown (section 6)
 

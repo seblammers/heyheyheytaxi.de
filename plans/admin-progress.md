@@ -13,12 +13,18 @@ Tracks `plans/admin-plan.md`. Newest log entries at the top.
 
 ## Waiting for
 
-- Live test on dev (needs push + deploy): one announcement to Mastodon (direct) and Bluesky.
+- Push of `97a706e` (line-break fix) and docs, on Sebastian's go.
+- Dev cleanup (see log).
 
 ## Log
 
 ### 2026-12-12
 
+- Live test on dev by Sebastian (Mastodon `direct` + Bluesky, delay 0): announcement "Test einer
+  Nachricht" released in the admin → one private toot and one Bluesky post, both `sent`
+  (checked in the table; Bluesky post deleted, confirmed via public API; toot not public → 404).
+  Test story approved in the admin, then rejected before any run → no delivery row, nothing posted.
+  Not exercised live: admin approval → posting; same path as approving in Supabase (tested earlier).
 - Fix: line breaks in announcements vanished on the images ("Zeile\nZeile" → "ZeileZeile", satori-html
   drops them). `ogImageHtml()` now collapses all whitespace to single spaces for title and text;
   covers admin previews, the public Instagram image and the Bluesky thumbnail. Checked visually with
