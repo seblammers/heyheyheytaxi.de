@@ -92,6 +92,21 @@ export function checkRateLimit(identifier: string): {
 }
 
 /**
+ * Whether an identifier is currently blocked, without counting this call as an attempt.
+ * For checks where only failures should count (admin login): call this first,
+ * then checkRateLimit() only when an attempt failed. Same limits as checkRateLimit().
+ */
+export function isRateLimited(identifier: string): boolean {
+	const now = Date.now();
+	const entry = rateLimitStore.get(identifier);
+	if (!entry || now > entry.resetAt) return false;
+
+	const withinMinute = now - entry.lastAttempt < 60 * 1000;
+	if (withinMinute && entry.count >= MAX_ATTEMPTS_PER_MINUTE) return true;
+	return entry.count >= MAX_ATTEMPTS_PER_HOUR;
+}
+
+/**
  * Get client IP address from request
  */
 export function getClientIP(request: Request): string {

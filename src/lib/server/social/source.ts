@@ -1,6 +1,6 @@
 import { postUrl } from '#lib/server/feed-utils.ts';
 import { storyPreview } from '#lib/server/story-preview.ts';
-import { serviceClient } from './client.ts';
+import { serviceClient } from '#lib/server/db/service.ts';
 import type { SocialStory } from './types.ts';
 
 type StoryRow = {

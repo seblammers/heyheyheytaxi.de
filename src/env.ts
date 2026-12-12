@@ -115,5 +115,8 @@ export const variables = defineEnvVars({
 		description: 'Graph API base incl. version, e.g. https://graph.facebook.com/v23.0'
 	},
 	INSTAGRAM_USER_ID: { schema: optional },
-	INSTAGRAM_ACCESS_TOKEN: { schema: optional }
+	INSTAGRAM_ACCESS_TOKEN: { schema: optional },
+	// Admin section (see plans/admin-plan.md). Without both, /admin doesn't exist (404).
+	ADMIN_USERNAME: { schema: optional, description: 'HTTP Basic Auth user for /admin' },
+	ADMIN_PASSWORD: { schema: optional, description: 'HTTP Basic Auth password for /admin' }
 });

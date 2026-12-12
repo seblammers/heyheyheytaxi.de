@@ -12,6 +12,7 @@ export const GET: RequestHandler = ({ url }) => {
 					'User-agent: *',
 					'Allow: /',
 					'Disallow: /lesen/*/bearbeiten',
+					'Disallow: /admin',
 					'',
 					`Sitemap: ${site.url}/sitemap.xml`,
 					''

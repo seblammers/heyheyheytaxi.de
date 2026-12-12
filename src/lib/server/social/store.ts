@@ -1,5 +1,5 @@
 import type { SocialStatus } from '#lib/server/db/schema.ts';
-import { serviceClient } from './client.ts';
+import { serviceClient } from '#lib/server/db/service.ts';
 import type { SocialPlatform, SocialStory } from './types.ts';
 
 const TABLE = 'social_deliveries';

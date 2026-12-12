@@ -3,7 +3,10 @@
 declare global {
 	namespace App {
 		// interface Error {}
-		// interface Locals {}
+		interface Locals {
+			/** Set by hooks.server.ts after a successful Basic Auth check on /admin */
+			admin?: boolean;
+		}
 		// interface PageData {}
 		// interface PageState {}
 		// interface Platform {}
