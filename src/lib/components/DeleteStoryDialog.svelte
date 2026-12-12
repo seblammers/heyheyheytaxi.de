@@ -4,6 +4,7 @@
 	import { deletePost } from '../../routes/lesen/data.remote';
 	import { removeToken } from '#lib/utils/tokenStorage.ts';
 	import { goto } from '$app/navigation';
+	import { isHttpError } from '@sveltejs/kit';
 
 	let {
 		slug,
@@ -23,15 +24,26 @@
 		}
 	});
 
-	// Handle successful deletion
-	$effect(() => {
-		if (deletePost.result?.success) {
-			// Remove token from localStorage
+	let errorMessage = $state<string | null>(null);
+
+	// Handled per submission instead of reacting to deletePost.result: the remote form
+	// is a module-level singleton, so its result survives client-side navigation. An
+	// effect on it fired again on the next story's edit page, removed that story's
+	// token and redirected as if it had been deleted.
+	const enhancedForm = deletePost.enhance(async ({ submit }) => {
+		errorMessage = null;
+		try {
+			// false means validation issues, which are listed below the form
+			if (!(await submit())) return;
 			removeToken(slug);
-			// Close dialog
 			open = false;
 			// Redirect to story list with success message
-			goto(resolve('/lesen?deleted=true'));
+			await goto(resolve('/lesen?deleted=true'));
+		} catch (error) {
+			// Server errors (wrong token, missing story) carry a German message from data.remote.ts
+			errorMessage = isHttpError(error)
+				? error.body.message
+				: 'Fehler beim Löschen der Geschichte. Bitte versuche es erneut.';
 		}
 	});
 </script>
@@ -49,7 +61,7 @@
 				rückgängig gemacht werden.
 			</Dialog.Description>
 
-			<form {...deletePost}>
+			<form {...enhancedForm}>
 				<input {...deletePost.fields.slug.as('text')} type="hidden" value={slug} />
 				<input {...deletePost.fields.token.as('text')} type="hidden" value={token} />
 
@@ -91,9 +103,9 @@
 				{/if}
 			{/if}
 
-			{#if deletePost.result && !deletePost.result.success}
+			{#if errorMessage}
 				<div class="mt-sm p-sm bg-destructive/10 text-destructive rounded-card text-sm">
-					<p>Fehler beim Löschen der Geschichte. Bitte versuche es erneut.</p>
+					<p>{errorMessage}</p>
 				</div>
 			{/if}
 		</Dialog.Content>
