@@ -12,7 +12,6 @@
 	<div class="nk-container max-w-prose">
 		<header class="flex flex-col gap-sm mb-xl text-center">
 			<h1>Taxi-Geschichten</h1>
-			<p class="text-foreground-alt">Hier findest du alle Geschichten aus unserer Community.</p>
 		</header>
 
 		<svelte:boundary>

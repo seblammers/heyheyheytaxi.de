@@ -28,7 +28,7 @@ const pages = {
 	},
 	lesen: {
 		title: 'Alle Geschichten',
-		description: 'Alle Taxi-Geschichten unserer Community.'
+		description: 'Alle Taxi-Geschichten.'
 	},
 	'so-gehts': {
 		title: "So funktioniert's",
@@ -43,7 +43,7 @@ const pages = {
 	einreichen: {
 		title: 'Geschichte einreichen',
 		description:
-			'Teile deine Taxi-Geschichte mit der Community. Egal ob lustig, skurril oder bewegend – wir freuen uns auf deine Geschichte!'
+			'Teile deine Taxi-Geschichte mit der Welt. Egal ob lustig, skurril oder bewegend – wir freuen uns auf deine Geschichte!'
 	}
 } satisfies Record<string, PageSeo>;
 
