@@ -88,7 +88,6 @@
 				</p>
 
 				<p>Der Verlag findet die Idee aber toll und unterstützt sie. Danke!</p>
-				<p>Danke auch an Katja Spitzer, für ihre Unterstützung und Ermutigung.</p>
 			</div>
 		</div>
 

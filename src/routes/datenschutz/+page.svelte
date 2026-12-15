@@ -151,7 +151,7 @@
 			</div>
 
 			<p class="text-sm text-foreground-alt pt-md border-t border-border-card">
-				Stand: November 2026
+				Stand: Dezember 2026
 			</p>
 		</div>
 	</div>
