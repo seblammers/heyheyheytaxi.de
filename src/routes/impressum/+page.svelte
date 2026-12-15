@@ -41,6 +41,11 @@
 					Veröffentlichung geprüft. Mehr dazu erfährst du auf der Seite
 					<a href={resolve('/ueber')}>Über das Projekt</a>.
 				</p>
+				<p class="text-foreground-alt">
+					Unser Logo hat
+					<a href="https://www.instagram.com/jacky_creative" target="_blank">Jacky Menhennet</a>
+					gestaltet.
+				</p>
 			</div>
 		</div>
 	</div>
