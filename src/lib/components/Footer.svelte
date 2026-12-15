@@ -1,8 +1,23 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import TaxiLogo from './TaxiLogo.svelte';
-	import { navGroups, legalItems } from '#lib/config.ts';
+	import { navGroups, legalItems, socialChannels } from '#lib/config.ts';
 	import { page } from '$app/state';
+
+	type FooterItem = { label: string; href: string; external?: boolean };
+
+	// The channel column is footer-only: external links don't belong in the main menu.
+	// Social links carry rel="me" so Mastodon can verify the site on our profile.
+	const footerGroups: { label: string; items: FooterItem[] }[] = [
+		...navGroups,
+		{
+			label: 'Kanäle',
+			items: [
+				...socialChannels.map(({ label, href }) => ({ label, href, external: true })),
+				{ label: 'RSS-Feed', href: `${resolve('/taxi-funk')}#rss` }
+			]
+		}
+	];
 </script>
 
 <footer class="bg-taxi-blue text-taxi-yellow w-full">
@@ -20,7 +35,7 @@
 			</a>
 
 			<div class="flex flex-col sm:flex-row sm:justify-end items-start gap-md md:gap-lg">
-				{#each navGroups as group, i (group.label)}
+				{#each footerGroups as group, i (group.label)}
 					<div
 						role="group"
 						aria-labelledby="footer-group-{i}"
@@ -32,15 +47,19 @@
 						>
 							{group.label}
 						</span>
+						<!-- eslint-disable svelte/no-navigation-without-resolve -- internal hrefs are resolved in config.ts, the rest are external -->
 						{#each group.items as item (item.href)}
 							<a
 								data-active={item.href === page.url.pathname}
 								href={item.href}
+								target={item.external ? '_blank' : undefined}
+								rel={item.external ? 'me noopener' : undefined}
 								class="text-taxi-yellow hover:text-taxi-yellow/80 transition-colors data-[active=true]:font-semibold"
 							>
 								{item.label}
 							</a>
 						{/each}
+						<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					</div>
 				{/each}
 			</div>

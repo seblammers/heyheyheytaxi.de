@@ -35,10 +35,10 @@ const pages = {
 		description:
 			'Was ist der Geheimcode, wie bewahrst du ihn auf – und wofür wir deine E-Mail benutzen (und wofür nie).'
 	},
-	rss: {
-		title: 'RSS-Feed',
+	'taxi-funk': {
+		title: 'Taxi-Funk',
 		description:
-			'Verpasse keine neue Taxi-Geschichte: So bekommst du sie per RSS direkt in deine Lese-App.'
+			'Bleib mit uns in Kontakt: Wir funken neue Taxi-Geschichten auf Bluesky, Mastodon, Instagram und per RSS.'
 	},
 	einreichen: {
 		title: 'Geschichte einreichen',

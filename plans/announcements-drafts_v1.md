@@ -18,7 +18,7 @@ Die vier Hashtags hängt die Pipeline automatisch an. „Link“ ist das Feld im
 | 8   | Keine KI-Geschichten | `/regeln`      | 172     |
 | 9   | Lizenz               | `/regeln`      | 171     |
 | 10  | Datenschutz          | `/datenschutz` | 152     |
-| 11  | Folgen / RSS         | `/rss`         | 155     |
+| 11  | Folgen / RSS         | `/taxi-funk`   | 155     |
 | 12  | Danke an die Bücher  | `/ueber`       | 131     |
 | 13  | Weitersagen          | `/`            | 164     |
 

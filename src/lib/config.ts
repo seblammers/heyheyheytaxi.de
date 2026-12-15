@@ -12,7 +12,8 @@ export const navGroups: NavGroup[] = [
 		label: 'Mitmachen',
 		items: [
 			{ label: 'Geschichten lesen', href: resolve('/lesen') },
-			{ label: 'Geschichte einreichen', href: resolve('/einreichen') }
+			{ label: 'Geschichte einreichen', href: resolve('/einreichen') },
+			{ label: 'Taxi-Funk', href: resolve('/taxi-funk') }
 		]
 	},
 	{
@@ -26,13 +27,27 @@ export const navGroups: NavGroup[] = [
 	}
 ];
 
-// Legally required pages, shown in the footer only
-// (RSS joins them as a small utility link that doesn't fit a menu group)
-export const legalItems: NavItem[] = [
+// Public profiles that repost every new story; shown on /taxi-funk and in the footer
+export const socialChannels = [
 	{
-		label: 'RSS',
-		href: resolve('/rss')
+		label: 'Bluesky',
+		handle: '@heyheyheytaxi.de',
+		href: 'https://bsky.app/profile/heyheyheytaxi.de'
 	},
+	{
+		label: 'Mastodon',
+		handle: '@heyheyheytaxi@cultur.social',
+		href: 'https://cultur.social/@heyheyheytaxi'
+	},
+	{
+		label: 'Instagram',
+		handle: '@heyheyheytaxi.de',
+		href: 'https://www.instagram.com/heyheyheytaxi.de'
+	}
+];
+
+// Legally required pages, shown in the footer only
+export const legalItems: NavItem[] = [
 	{
 		label: 'Impressum',
 		href: resolve('/impressum')

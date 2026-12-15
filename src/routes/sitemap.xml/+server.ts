@@ -8,9 +8,9 @@ import {
 } from '#lib/server/feed-utils.ts';
 import type { RequestHandler } from './$types';
 
-// Home, the RSS page and the menu pages. Impressum and Datenschutz are
+// Home and the menu pages. Impressum and Datenschutz are
 // noindex, edit pages, API, webhook and OG image routes are not meant for search.
-const staticPaths = ['/', '/rss', ...navGroups.flatMap((group) => group.items.map((i) => i.href))];
+const staticPaths = ['/', ...navGroups.flatMap((group) => group.items.map((i) => i.href))];
 
 function renderUrl(loc: string, lastmod?: Date): string {
 	const lastmodTag = lastmod ? `<lastmod>${lastmod.toISOString()}</lastmod>` : '';

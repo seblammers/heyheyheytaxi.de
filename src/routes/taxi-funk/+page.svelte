@@ -3,6 +3,7 @@
 	import Meta from '#lib/components/Meta.svelte';
 	import { pageSeo } from '#lib/seo.ts';
 	import { site } from '#lib/site.ts';
+	import { socialChannels } from '#lib/config.ts';
 
 	// Same URL the feed uses for its self link, so readers always get the canonical one
 	const feedUrl = `${site.url}/rss.xml`;
@@ -19,20 +20,67 @@
 	}
 </script>
 
-<Meta {...pageSeo('rss')} />
+<Meta {...pageSeo('taxi-funk')} />
 
 <section class="nk-section">
 	<div class="nk-container max-w-prose">
 		<header class="flex flex-col gap-sm mb-xl text-center">
-			<h1>Neue Geschichten per RSS</h1>
-			<p class="text-foreground-alt">
-				Du willst keine neue Geschichte verpassen, aber auch nicht ständig nachschauen? Dann hol dir
-				unseren RSS-Feed. Neue Geschichten kommen dann ganz von allein zu dir.
+			<h1>Taxi-Funk</h1>
+			<p class="text-lg">
+				Bleib mit uns in Kontakt. Wir funken auf verschiedenen Kanälen: Folge uns auf Bluesky,
+				Mastodon oder Instagram, oder hol dir unseren RSS-Feed.
 			</p>
 		</header>
 
 		<div class="nk-card flex flex-col gap-md">
-			<div id="was-ist-rss" class="flex flex-col gap-3xs scroll-mt-lg">
+			<div class="flex flex-col gap-3xs">
+				<h2 class="text-xl font-bold">Ein Kanal reicht</h2>
+				<p class="text-foreground-alt">
+					Egal, welchen Kanal du einstellst: Sobald eine neue Geschichte losfährt, funken wir dir
+					Bescheid. Du musst also nicht ständig nachschauen, ob es etwas Neues gibt. Such dir
+					einfach den Kanal aus, den du sowieso schon benutzt.
+				</p>
+			</div>
+
+			<ul class="flex flex-col gap-xs">
+				<!-- eslint-disable svelte/no-navigation-without-resolve -- external profile URLs -->
+				{#each socialChannels as channel (channel.href)}
+					<li class="nk-inset flex flex-col sm:flex-row sm:items-center sm:justify-between gap-xs">
+						<div class="flex flex-col">
+							<span class="font-bold">{channel.label}</span>
+							<span class="text-sm text-foreground-alt break-all">{channel.handle}</span>
+						</div>
+						<a
+							href={channel.href}
+							target="_blank"
+							rel="me noopener"
+							class="nk-button nk-button-sm nk-button-primary"
+						>
+							Auf {channel.label} folgen
+						</a>
+					</li>
+				{/each}
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				<li class="nk-inset flex flex-col sm:flex-row sm:items-center sm:justify-between gap-xs">
+					<div class="flex flex-col">
+						<span class="font-bold">RSS-Feed</span>
+						<span class="text-sm text-foreground-alt">Ganz ohne Konto</span>
+					</div>
+					<a href="#rss" class="nk-button nk-button-sm nk-button-primary">So geht's</a>
+				</li>
+			</ul>
+
+			<div class="flex flex-col gap-3xs pt-md border-t border-border-card">
+				<h2 class="text-xl font-bold">Funk weitergeben</h2>
+				<p class="text-foreground-alt">
+					Dir gefällt eine Geschichte? Dann teil unsere Beiträge auf deinem Lieblingskanal. Je mehr
+					Leute mithören, desto mehr Geschichten kommen zusammen. Danke fürs Weitersagen!
+				</p>
+			</div>
+		</div>
+
+		<div id="rss" class="nk-card flex flex-col gap-md mt-lg scroll-mt-lg">
+			<div class="flex flex-col gap-3xs">
 				<h2 class="text-xl font-bold">Was ist RSS?</h2>
 				<p class="text-foreground-alt">
 					RSS ist so etwas wie ein Briefkasten für Internetseiten. Du sagst einer App einmal, welche
@@ -45,10 +93,7 @@
 				</p>
 			</div>
 
-			<div
-				id="so-gehts"
-				class="flex flex-col gap-sm pt-md border-t border-border-card scroll-mt-lg"
-			>
+			<div class="flex flex-col gap-sm pt-md border-t border-border-card">
 				<h2 class="text-xl font-bold">So geht's</h2>
 				<ol class="flex flex-col gap-3xs list-decimal text-foreground-alt ml-md">
 					<li>
@@ -82,7 +127,7 @@
 				</p>
 			</div>
 
-			<div id="apps" class="flex flex-col gap-sm pt-md border-t border-border-card scroll-mt-lg">
+			<div class="flex flex-col gap-sm pt-md border-t border-border-card">
 				<h2 class="text-xl font-bold">Welche App soll ich nehmen?</h2>
 				<p class="text-foreground-alt">
 					Das ist ganz dir überlassen, es gibt viele gute. Hier ein paar, die wir mögen:
@@ -104,21 +149,6 @@
 					Bist du noch ein Kind? Dann frag am besten deine Eltern, ob sie dir beim Einrichten
 					helfen.
 				</p>
-			</div>
-
-			<div
-				id="was-drin"
-				class="flex flex-col gap-3xs pt-md border-t border-border-card scroll-mt-lg"
-			>
-				<h2 class="text-xl font-bold">Was steht im Feed?</h2>
-				<ul class="flex flex-col gap-3xs nk-ul text-foreground-alt ml-sm">
-					<li>Die neuesten {site.rssItemLimit} Geschichten, die neueste immer ganz oben.</li>
-					<li>Jede Geschichte in voller Länge, du kannst sie also direkt in deiner App lesen.</li>
-					<li>
-						Nur Geschichten, die wir schon freigegeben haben. Was noch geprüft wird, taucht erst
-						danach auf.
-					</li>
-				</ul>
 			</div>
 
 			<div class="nk-inset text-sm text-foreground-alt">

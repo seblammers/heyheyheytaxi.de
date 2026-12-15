@@ -86,15 +86,15 @@
 					dabei nicht dauerhaft gespeichert und spätestens nach wenigen Stunden verworfen.
 				</p>
 				<p class="text-foreground-alt">
-					Freigegebene Geschichten teilen wir automatisch auf unseren Accounts bei Mastodon
-					(cultur.social), Bluesky und Instagram – mit Titel, dem Anfang der Geschichte, deinem
-					Namen und einem Link zur Geschichte. Dem hast du beim Einreichen zugestimmt. Diese
-					Beiträge liegen dann auch bei den Diensten, deren Datenschutzbestimmungen dafür gelten:
+					Freigegebene Geschichten teilen wir automatisch auf unseren Accounts bei Bluesky, Mastodon
+					(cultur.social) und Instagram – mit Titel, dem Anfang der Geschichte, deinem Namen und
+					einem Link zur Geschichte. Dem hast du beim Einreichen zugestimmt. Diese Beiträge liegen
+					dann auch bei den Diensten, deren Datenschutzbestimmungen dafür gelten:
 					<a href="https://bsky.social/about/support/privacy-policy" target="_blank">Bluesky</a>,
-					<a href="https://privacycenter.instagram.com/policy" target="_blank">Instagram</a> und
-					<a href="https://cultur.social/privacy-policy" target="_blank">cultur.social</a>. Wenn du
-					deine Geschichte löschst, bleiben diese Beiträge zunächst bestehen. Schreib uns kurz, dann
-					löschen wir sie.
+					<a href="https://cultur.social/privacy-policy" target="_blank">cultur.social</a> und
+					<a href="https://privacycenter.instagram.com/policy" target="_blank">Instagram</a>. Wenn
+					du deine Geschichte löschst, bleiben diese Beiträge zunächst bestehen. Schreib uns kurz,
+					dann löschen wir sie.
 				</p>
 			</div>
 
