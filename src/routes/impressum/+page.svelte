@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import Meta from '#lib/components/Meta.svelte';
 	import ObfuscatedEmail from '#lib/components/ObfuscatedEmail.svelte';
+	import TaxiLogo from '#lib/components/TaxiLogo.svelte';
 </script>
 
 <Meta title="Impressum" noindex />
@@ -41,10 +42,20 @@
 					Veröffentlichung geprüft. Mehr dazu erfährst du auf der Seite
 					<a href={resolve('/ueber')}>Über das Projekt</a>.
 				</p>
+			</div>
+
+			<div class="flex flex-col gap-3xs pt-md border-t border-border-card">
+				<h2 class="text-xl font-bold">Logo</h2>
 				<p class="text-foreground-alt">
-					Unser Logo hat
-					<a href="https://www.instagram.com/jacky_creative" target="_blank">Jacky Menhennet</a>
-					gestaltet.
+					Unser Logo <TaxiLogo size={24} /> hat
+					<a
+						href="https://www.instagram.com/jacky_creative"
+						target="_blank"
+						class="inline-flex items-center gap-3xs align-bottom"
+					>
+						Jacky Menhennet
+					</a>
+					gestaltet. Danke!
 				</p>
 			</div>
 		</div>
