@@ -1,6 +1,10 @@
 import { error, fail } from '@sveltejs/kit';
 import { z } from 'zod';
-import { renderInstagramImage, renderOgImage } from '#lib/server/og.ts';
+import {
+	renderAnnouncementInstagramImage,
+	renderInstagramImage,
+	renderOgImage
+} from '#lib/server/og.ts';
 import { socialConfig } from '#lib/server/social/config.ts';
 import { socialStoryFrom } from '#lib/server/social/source.ts';
 import { requeueDelivery } from '#lib/server/social/store.ts';
@@ -52,5 +56,7 @@ export async function adminAnnouncementImage(id: string, format: ImageFormat) {
 	if (!z.uuid().safeParse(id).success) error(404, 'Nicht gefunden');
 	const announcement = await getAnnouncement(id);
 	if (!announcement) error(404, 'Nicht gefunden');
-	return render(format, announcement.title, announcement.body);
+	return format === 'og'
+		? renderOgImage(announcement.title, announcement.body)
+		: renderAnnouncementInstagramImage(announcement);
 }

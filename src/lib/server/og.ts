@@ -6,6 +6,7 @@ import { ImageResponse } from '@ethercorps/sveltekit-og';
 import { ImageResponse as TakumiImageResponse } from '@ethercorps/sveltekit-og/takumi';
 import { supabase } from '#lib/server/supabase.ts';
 import { storyPreview } from '#lib/server/story-preview.ts';
+import { announcementLogoPose } from '#lib/server/announcement-logo.ts';
 import OgImage from '#lib/components/OgImage.svelte';
 import zillaSlabRegular from '@fontsource/zilla-slab/files/zilla-slab-latin-400-normal.woff';
 import zillaSlabBold from '@fontsource/zilla-slab/files/zilla-slab-latin-700-normal.woff';
@@ -71,8 +72,29 @@ export async function renderOgImage(title: string, description: string, cta?: st
  * The URL has no content hash, so it gets a short cache instead of immutable.
  */
 export async function renderInstagramImage(title: string, description: string, cta?: string) {
+	return instagramResponse({ title, description, cta });
+}
+
+/**
+ * Announcements are inverted (yellow on blue), so they stand out from the yellow
+ * story posts in the Instagram grid, and get the taxi in a varying pose.
+ */
+export async function renderAnnouncementInstagramImage(announcement: {
+	id: string;
+	title: string;
+	body: string;
+}) {
+	return instagramResponse({
+		title: announcement.title,
+		description: announcement.body,
+		inverted: true,
+		logo: announcementLogoPose(announcement.id)
+	});
+}
+
+async function instagramResponse(props: ComponentProps<typeof OgImage>) {
 	const fonts = await loadFonts('woff2');
-	return new TakumiImageResponse(ogImageHtml({ title, description, cta }), {
+	return new TakumiImageResponse(ogImageHtml(props), {
 		width: 1080,
 		height: 1350,
 		format: 'jpeg',
