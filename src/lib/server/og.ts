@@ -79,16 +79,16 @@ export async function renderInstagramImage(title: string, description: string, c
  * Announcements are inverted (yellow on blue), so they stand out from the yellow
  * story posts in the Instagram grid, and get the taxi in a varying pose.
  */
-export async function renderAnnouncementInstagramImage(announcement: {
-	id: string;
-	title: string;
-	body: string;
-}) {
+export async function renderAnnouncementInstagramImage(
+	announcement: { title: string; body: string },
+	/** Place in creation order, from announcementSequence() */
+	sequence: number
+) {
 	return instagramResponse({
 		title: announcement.title,
 		description: announcement.body,
 		inverted: true,
-		logo: announcementLogoPose(announcement.id)
+		logo: announcementLogoPose(sequence)
 	});
 }
 

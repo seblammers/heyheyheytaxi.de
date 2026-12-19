@@ -22,6 +22,7 @@ const EDGE = 110; // Same as the text's side padding
  * known to stay clear of the text and inside Instagram's 3:4 grid crop.
  * Heights follow the viewBoxes: base/wink 164×142, drive-* 161.4×213.3.
  */
+// Ordered so neighbors alternate between top and bottom, and left and right
 const poses: LogoPose[] = [
 	// Three "hey"s, parked bottom left
 	{
@@ -30,19 +31,19 @@ const poses: LogoPose[] = [
 		padTop: EDGE,
 		padBottom: 460
 	},
-	// Peeks in from the bottom edge
-	{
-		svg: taxiBase,
-		style: `right: 150px; bottom: -70px; width: 320px; transform: rotate(-3deg);`,
-		padTop: EDGE,
-		padBottom: 340
-	},
 	// Winks from the top right
 	{
 		svg: taxiWink,
 		style: `right: ${EDGE}px; top: 90px; width: 230px; transform: rotate(10deg);`,
 		padTop: 360,
 		padBottom: EDGE
+	},
+	// Peeks in from the bottom edge
+	{
+		svg: taxiBase,
+		style: `right: 150px; bottom: -70px; width: 320px; transform: rotate(-3deg);`,
+		padTop: EDGE,
+		padBottom: 340
 	},
 	// One "hey", top left
 	{
@@ -51,28 +52,28 @@ const poses: LogoPose[] = [
 		padTop: 400,
 		padBottom: EDGE
 	},
-	// Hangs upside down from the top edge
-	{
-		svg: taxiBase,
-		style: `left: 170px; top: -70px; width: 320px; transform: rotate(180deg);`,
-		padTop: 340,
-		padBottom: EDGE
-	},
 	// Two "hey"s, bottom right
 	{
 		svg: taxiHeyHey,
 		style: `right: ${EDGE}px; bottom: 80px; width: 240px; transform: rotate(5deg);`,
 		padTop: EDGE,
 		padBottom: 460
+	},
+	// Hangs upside down from the top edge
+	{
+		svg: taxiBase,
+		style: `left: 170px; top: -70px; width: 320px; transform: rotate(180deg);`,
+		padTop: 340,
+		padBottom: EDGE
 	}
 ];
 
 /**
- * Picks the pose from the announcement id, not at random: the admin preview and
- * the image Instagram fetches later must be identical, and re-renders stable.
+ * Picks the pose from the announcement's place in creation order, so consecutive
+ * announcements (neighbors in the Instagram grid) never share a pose. A hash of the
+ * id can't promise that: three of the first five ids landed on the same pose.
+ * Deterministic, so the admin preview matches the image Instagram fetches later.
  */
-export function announcementLogoPose(id: string): LogoPose {
-	let hash = 0;
-	for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-	return poses[hash % poses.length];
+export function announcementLogoPose(sequence: number): LogoPose {
+	return poses[sequence % poses.length];
 }

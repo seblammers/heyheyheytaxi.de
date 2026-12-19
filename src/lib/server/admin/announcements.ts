@@ -71,6 +71,23 @@ export async function getReadyAnnouncement(id: string): Promise<AdminAnnouncemen
 	return announcement?.status === 'ready' ? announcement : null;
 }
 
+/**
+ * Zero-based place of an announcement in creation order, drafts included, so the
+ * logo pose is already known in the preview. Deleting an older announcement shifts
+ * the later ones; images already posted keep their pose, as Instagram has a copy.
+ */
+export async function announcementSequence(id: string): Promise<number> {
+	const { data, error } = await serviceClient()
+		.from(TABLE)
+		.select('id')
+		.order('created_at')
+		.order('id');
+	if (error) fail('Loading announcement order', error.message);
+	const index = (data as { id: string }[]).findIndex((row) => row.id === id);
+	if (index === -1) fail('Loading announcement order', `${id} not found`);
+	return index;
+}
+
 export async function createAnnouncement(input: AnnouncementInput): Promise<string> {
 	const { data, error } = await serviceClient()
 		.from(TABLE)

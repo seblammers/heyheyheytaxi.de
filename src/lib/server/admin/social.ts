@@ -8,7 +8,7 @@ import {
 import { socialConfig } from '#lib/server/social/config.ts';
 import { socialStoryFrom } from '#lib/server/social/source.ts';
 import { requeueDelivery } from '#lib/server/social/store.ts';
-import { getAnnouncement } from './announcements.ts';
+import { announcementSequence, getAnnouncement } from './announcements.ts';
 import { getPost } from './posts.ts';
 
 const retryInput = z.object({
@@ -58,5 +58,5 @@ export async function adminAnnouncementImage(id: string, format: ImageFormat) {
 	if (!announcement) error(404, 'Nicht gefunden');
 	return format === 'og'
 		? renderOgImage(announcement.title, announcement.body)
-		: renderAnnouncementInstagramImage(announcement);
+		: renderAnnouncementInstagramImage(announcement, await announcementSequence(id));
 }
