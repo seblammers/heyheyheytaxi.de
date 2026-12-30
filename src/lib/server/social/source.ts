@@ -1,7 +1,9 @@
+import { and, asc, eq, gte } from 'drizzle-orm';
 import { storyImageCta } from '#lib/seo.ts';
 import { absoluteUrl, postUrl } from '#lib/server/feed-utils.ts';
 import { storyPreview } from '#lib/server/story-preview.ts';
-import { serviceClient } from '#lib/server/db/service.ts';
+import { db } from '#lib/server/db/index.ts';
+import { announcements, posts } from '#lib/server/db/schema.ts';
 import { storyByline } from '#lib/utils/social-text.ts';
 import type { SocialItem, SocialSource } from './types.ts';
 
@@ -10,17 +12,15 @@ export const ANNOUNCEMENT_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 // --- Stories ---
 
-type StoryRow = {
-	id: string;
-	slug: string;
-	title: string;
-	content: string;
-	author_name: string | null;
-	status: 'pending' | 'approved' | 'rejected';
-};
-
 // Never select author_email or edit_token_hash: nothing here needs them
-const STORY_COLUMNS = 'id, slug, title, content, author_name, status';
+const storyColumns = {
+	id: posts.id,
+	slug: posts.slug,
+	title: posts.title,
+	content: posts.content,
+	authorName: posts.authorName,
+	status: posts.status
+};
 
 /** Also used by the admin preview, so it shows exactly what would be posted */
 export function socialStoryFrom(post: {
@@ -44,22 +44,7 @@ export function socialStoryFrom(post: {
 	};
 }
 
-function storyFromRow(row: StoryRow): SocialItem {
-	return socialStoryFrom({ ...row, authorName: row.author_name });
-}
-
 // --- Announcements ---
-
-type AnnouncementRow = {
-	id: string;
-	title: string;
-	body: string;
-	link_url: string | null;
-	status: 'draft' | 'ready';
-	ready_at: string | null;
-};
-
-const ANNOUNCEMENT_COLUMNS = 'id, title, body, link_url, status, ready_at';
 
 /** Also used by the admin preview */
 export function socialAnnouncementFrom(announcement: {
@@ -81,10 +66,6 @@ export function socialAnnouncementFrom(announcement: {
 	};
 }
 
-function announcementFromRow(row: AnnouncementRow): SocialItem {
-	return socialAnnouncementFrom({ ...row, linkUrl: row.link_url });
-}
-
 // --- Loading ---
 
 /**
@@ -92,28 +73,20 @@ function announcementFromRow(row: AnnouncementRow): SocialItem {
  * in publication order) and announcements released within the last 24 hours.
  */
 export async function getPostableItems(now = new Date()): Promise<SocialItem[]> {
-	const releasedAfter = new Date(now.getTime() - ANNOUNCEMENT_WINDOW_MS).toISOString();
-	const [stories, announcements] = await Promise.all([
-		serviceClient()
-			.from('posts')
-			.select(STORY_COLUMNS)
-			.eq('status', 'approved')
-			.order('created_at', { ascending: true }),
-		serviceClient()
-			.from('announcements')
-			.select(ANNOUNCEMENT_COLUMNS)
-			.eq('status', 'ready')
-			.gte('ready_at', releasedAfter)
-			.order('ready_at', { ascending: true })
+	const releasedAfter = new Date(now.getTime() - ANNOUNCEMENT_WINDOW_MS);
+	const [stories, released] = await Promise.all([
+		db()
+			.select(storyColumns)
+			.from(posts)
+			.where(eq(posts.status, 'approved'))
+			.orderBy(asc(posts.createdAt)),
+		db()
+			.select()
+			.from(announcements)
+			.where(and(eq(announcements.status, 'ready'), gte(announcements.readyAt, releasedAfter)))
+			.orderBy(asc(announcements.readyAt))
 	]);
-	if (stories.error) throw new Error(`Loading approved stories failed: ${stories.error.message}`);
-	if (announcements.error) {
-		throw new Error(`Loading announcements failed: ${announcements.error.message}`);
-	}
-	return [
-		...(stories.data as StoryRow[]).map(storyFromRow),
-		...(announcements.data as AnnouncementRow[]).map(announcementFromRow)
-	];
+	return [...stories.map(socialStoryFrom), ...released.map(socialAnnouncementFrom)];
 }
 
 export type PostingState =
@@ -126,26 +99,14 @@ export type PostingState =
  */
 export async function getItemForPosting(source: SocialSource, id: string): Promise<PostingState> {
 	if (source === 'announcement') {
-		const { data, error } = await serviceClient()
-			.from('announcements')
-			.select(ANNOUNCEMENT_COLUMNS)
-			.eq('id', id)
-			.maybeSingle();
-		if (error) throw new Error(`Loading announcement ${id} failed: ${error.message}`);
-		if (!data) return { state: 'deleted' };
-		const row = data as AnnouncementRow;
+		const [row] = await db().select().from(announcements).where(eq(announcements.id, id)).limit(1);
+		if (!row) return { state: 'deleted' };
 		if (row.status !== 'ready') return { state: 'unapproved' };
-		return { state: 'approved', item: announcementFromRow(row) };
+		return { state: 'approved', item: socialAnnouncementFrom(row) };
 	}
 
-	const { data, error } = await serviceClient()
-		.from('posts')
-		.select(STORY_COLUMNS)
-		.eq('id', id)
-		.maybeSingle();
-	if (error) throw new Error(`Loading story ${id} failed: ${error.message}`);
-	if (!data) return { state: 'deleted' };
-	const row = data as StoryRow;
+	const [row] = await db().select(storyColumns).from(posts).where(eq(posts.id, id)).limit(1);
+	if (!row) return { state: 'deleted' };
 	if (row.status !== 'approved') return { state: 'unapproved' };
-	return { state: 'approved', item: storyFromRow(row) };
+	return { state: 'approved', item: socialStoryFrom(row) };
 }

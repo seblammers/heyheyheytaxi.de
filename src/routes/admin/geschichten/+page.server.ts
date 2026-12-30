@@ -1,14 +1,19 @@
 import { fail } from '@sveltejs/kit';
 import { z } from 'zod';
-import { countPosts, listPosts, setPostStatus } from '#lib/server/admin/posts.ts';
+import { countPosts, listPosts, searchPosts, setPostStatus } from '#lib/server/admin/posts.ts';
 import { isTab, tabs, type Tab } from './tabs.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ url }) => {
+	// ?suche=…: matches in every status (title, slug, author name, email), instead of a tab
+	const query = url.searchParams.get('suche')?.trim().slice(0, 100) || null;
 	const requested = url.searchParams.get('status');
-	const tab: Tab = isTab(requested) ? requested : 'offen';
-	const [posts, counts] = await Promise.all([listPosts(tabs[tab].status), countPosts()]);
-	return { tab, posts, counts };
+	const tab: Tab | null = query ? null : isTab(requested) ? requested : 'offen';
+	const [posts, counts] = await Promise.all([
+		query ? searchPosts(query) : listPosts(tabs[tab ?? 'offen'].status),
+		countPosts()
+	]);
+	return { tab, query, posts, counts };
 };
 
 const statusChange = z.object({

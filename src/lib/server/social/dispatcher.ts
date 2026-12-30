@@ -78,7 +78,7 @@ async function ingest(
 }
 
 /** "Geschichte: slug" / "Ankündigung: title" for alert emails */
-function itemLine(row: store.DeliveryRow): string {
+function itemLine(row: store.SocialDelivery): string {
 	return `${row.source === 'announcement' ? 'Ankündigung' : 'Geschichte'}: ${row.slug}`;
 }
 
@@ -88,8 +88,8 @@ async function failStaleClaims(adapter: Adapter, summary: PlatformSummary) {
 	for (const row of await store.staleSending(socialConfig.site, adapter.name, olderThan)) {
 		await store.updateDelivery(row, {
 			status: 'failed',
-			last_error: 'Interrupted while sending, check the platform manually',
-			claimed_at: null
+			lastError: 'Interrupted while sending, check the platform manually',
+			claimedAt: null
 		});
 		summary.failed.push(row.slug);
 		await sendAlert(`${adapter.name}: Senden unterbrochen`, [
@@ -97,31 +97,31 @@ async function failStaleClaims(adapter: Adapter, summary: PlatformSummary) {
 			itemLine(row),
 			'',
 			'Ein Lauf ist beim Posten abgebrochen. Bitte prüfen, ob der Post erschienen ist.',
-			'Wenn nicht: Zeile in social_deliveries auf status = pending setzen.'
+			'Wenn ja: im Admin „Als gepostet markieren“. Wenn nicht: „Erneut versuchen“.'
 		]);
 	}
 }
 
-async function deliver(adapter: Adapter, row: store.DeliveryRow, summary: PlatformSummary) {
+async function deliver(adapter: Adapter, row: store.SocialDelivery, summary: PlatformSummary) {
 	if (!(await store.claimDelivery(row))) return; // another run has it
 
 	let current: PostingState;
 	try {
-		current = await getItemForPosting(row.source, row.post_id);
+		current = await getItemForPosting(row.source, row.postId);
 	} catch (error) {
 		// Nothing was posted yet, so release the claim instead of leaving it stale
-		await store.updateDelivery(row, { status: 'pending', claimed_at: null });
+		await store.updateDelivery(row, { status: 'pending', claimedAt: null });
 		throw error;
 	}
 
 	if (current.state === 'deleted') {
-		await store.updateDelivery(row, { status: 'skipped', last_error: 'Deleted' });
+		await store.updateDelivery(row, { status: 'skipped', lastError: 'Deleted' });
 		summary.skipped.push(row.slug);
 		return;
 	}
 	if (current.state === 'unapproved' && row.source === 'announcement') {
 		// Withdrawn by hand (the admin deletes unsent rows instead): don't post it
-		await store.updateDelivery(row, { status: 'skipped', last_error: 'Withdrawn' });
+		await store.updateDelivery(row, { status: 'skipped', lastError: 'Withdrawn' });
 		summary.skipped.push(row.slug);
 		return;
 	}
@@ -129,8 +129,8 @@ async function deliver(adapter: Adapter, row: store.DeliveryRow, summary: Platfo
 		// Edited and waiting for re-moderation: post once it's approved again
 		await store.updateDelivery(row, {
 			status: 'pending',
-			claimed_at: null,
-			next_attempt_at: new Date(Date.now() + REQUEUE_DELAY_MS).toISOString()
+			claimedAt: null,
+			nextAttemptAt: new Date(Date.now() + REQUEUE_DELAY_MS)
 		});
 		summary.requeued.push(row.slug);
 		return;
@@ -140,11 +140,11 @@ async function deliver(adapter: Adapter, row: store.DeliveryRow, summary: Platfo
 		const result = await adapter.publish(current.item);
 		await store.updateDelivery(row, {
 			status: 'sent',
-			external_id: result.externalId,
-			external_url: result.externalUrl ?? null,
-			sent_at: new Date().toISOString(),
-			claimed_at: null,
-			last_error: null
+			externalId: result.externalId,
+			externalUrl: result.externalUrl ?? null,
+			sentAt: new Date(),
+			claimedAt: null,
+			lastError: null
 		});
 		summary.sent.push(row.slug);
 		console.log(`[social] ${adapter.name} posted ${row.slug}: ${result.externalUrl ?? ''}`);
@@ -157,9 +157,9 @@ async function deliver(adapter: Adapter, row: store.DeliveryRow, summary: Platfo
 		await store.updateDelivery(row, {
 			status: outcome.status,
 			attempts: outcome.attempts,
-			last_error: outcome.lastError,
-			next_attempt_at: outcome.nextAttemptAt.toISOString(),
-			claimed_at: null
+			lastError: outcome.lastError,
+			nextAttemptAt: outcome.nextAttemptAt,
+			claimedAt: null
 		});
 		console.error(`[social] ${adapter.name} ${row.slug} → ${outcome.status}: ${outcome.lastError}`);
 
@@ -171,7 +171,7 @@ async function deliver(adapter: Adapter, row: store.DeliveryRow, summary: Platfo
 				`Versuche: ${outcome.attempts}`,
 				`Fehler: ${outcome.lastError}`,
 				'',
-				'Erneut versuchen: Zeile in social_deliveries auf status = pending setzen.'
+				'Im Admin unter Social: „Erneut versuchen“ oder „Nicht posten“.'
 			]);
 		} else if (outcome.status === 'skipped') {
 			summary.skipped.push(row.slug);
@@ -206,7 +206,7 @@ async function runPlatform(
 	if (options.dry) {
 		summary.due = due.map((row) => row.slug);
 		// Text of the next due item, or of the newest one, so there is always a sample
-		const sample = items.find((item) => item.id === due[0]?.post_id) ?? items[items.length - 1];
+		const sample = items.find((item) => item.id === due[0]?.postId) ?? items[items.length - 1];
 		if (sample) {
 			const text = await adapter.text(sample);
 			summary.preview = { slug: sample.slug, text, length: [...text].length };

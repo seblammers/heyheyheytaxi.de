@@ -1,5 +1,6 @@
-import type { Handle } from '@sveltejs/kit/hooks';
+import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { ADMIN_USERNAME, ADMIN_PASSWORD } from '$app/env/private';
+import { runMigrations } from '#lib/server/db/index.ts';
 import {
 	credentialsMatch,
 	isAdminPath,
@@ -40,3 +41,14 @@ const guardAdmin: Handle = async ({ event, resolve }) => {
 };
 
 export const handle = guardAdmin;
+
+/**
+ * Brings the schema up to date before the first request. A failing migration stops
+ * the server, so the Coolify healthcheck keeps the old container serving
+ * (plans/supabase-to-postgres_v1.md D3). Migrations must stay backward compatible:
+ * the old container keeps running against the new schema until the switch.
+ */
+export const init: ServerInit = async () => {
+	await runMigrations();
+	console.log('[db] Migrations up to date');
+};

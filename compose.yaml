@@ -15,9 +15,8 @@ services:
         NODE_ENV: production
     environment:
       NODE_ENV: production
-      # Supabase environment variables (set these in Coolify)
-      # PUBLIC_SUPABASE_URL: https://your-project.supabase.co
-      # PUBLIC_SUPABASE_ANON_KEY: your-anon-key
+      # Postgres (Coolify resource, internal URL); migrations run on start
+      # DATABASE_URL: postgres://user:password@host:5432/heyheyheytaxi
       # Resend inbound notification webhook (/api/webhooks/resend)
       # RESEND_API_KEY: re_...
       # RESEND_WEBHOOK_SECRET: whsec_...
@@ -27,7 +26,6 @@ services:
       # SOCIAL_MODE: off              # off | dry | live, only prod runs live
       # SOCIAL_PLATFORMS: mastodon,bluesky,instagram
       # SOCIAL_CRON_SECRET: ...
-      # SUPABASE_SERVICE_ROLE_KEY: ...
       # MASTODON_URL: https://cultur.social
       # MASTODON_TOKEN: ...
       # BLUESKY_IDENTIFIER: heyheyheytaxi.de

@@ -2,7 +2,7 @@ import { defineEnvVars } from '@sveltejs/kit/env';
 
 // All variables are declared optional on purpose: SvelteKit validates them during
 // the build too, and the Docker build runs without any env vars. Required values
-// are checked where they are used (e.g. src/lib/server/supabase.ts).
+// are checked where they are used (e.g. src/lib/server/db/index.ts).
 const optional = (input: string | undefined) => input;
 
 // Normalized here so every consumer can append paths without double slashes
@@ -59,8 +59,10 @@ export const variables = defineEnvVars({
 	NOTIFY_TO_EMAIL: { schema: optional },
 	NOTIFY_FROM_EMAIL: { schema: optional },
 	RESEND_API_KEY: { schema: optional },
-	PUBLIC_SUPABASE_URL: { public: true, schema: optional },
-	PUBLIC_SUPABASE_ANON_KEY: { public: true, schema: optional },
+	DATABASE_URL: {
+		schema: optional,
+		description: 'Postgres connection URL, e.g. postgres://user:password@host:5432/db'
+	},
 	PUBLIC_SITE_URL: {
 		public: true,
 		schema: siteUrl,
@@ -96,10 +98,6 @@ export const variables = defineEnvVars({
 	SOCIAL_MAX_ATTEMPTS: {
 		schema: positiveInt('SOCIAL_MAX_ATTEMPTS', 5),
 		description: 'Attempts before a delivery is marked failed (default 5)'
-	},
-	SUPABASE_SERVICE_ROLE_KEY: {
-		schema: optional,
-		description: 'Service-role key; only used by the social module (RLS-protected table)'
 	},
 	MASTODON_URL: { schema: siteUrl, description: 'Instance URL, e.g. https://cultur.social' },
 	MASTODON_TOKEN: { schema: optional },

@@ -1,5 +1,5 @@
 // Delivery state rules. Pure (no $app imports), so they can be unit-tested.
-import type { SocialStatus } from '#lib/server/db/schema.ts';
+import type { SocialDelivery, SocialStatus } from '#lib/server/db/schema.ts';
 import { PermanentError, RetryableError, SkipDelivery } from './types.ts';
 
 const BACKOFF_BASE_MS = 5 * 60 * 1000;
@@ -71,6 +71,50 @@ export function failureOutcome(
 		lastError,
 		nextAttemptAt: new Date(now.getTime() + delay)
 	};
+}
+
+// --- Manual changes in the admin (plans/supabase-to-postgres_v1.md §4) ---
+
+/**
+ * What an admin may do with a delivery, and from which states. `sending` is never a
+ * source: the dispatcher turns a stuck row into `failed` itself after STALE_SENDING_MS.
+ * Nothing leaves `sent`, so a click can never post something twice.
+ */
+export const deliveryActions = {
+	/** "Erneut versuchen" / "Doch posten": due right away (the delay counts from first sight) */
+	retry: ['failed', 'skipped'],
+	/** "Nicht posten" */
+	skip: ['pending', 'failed'],
+	/** "Als gepostet markieren": an interrupted run did post, or it was posted by hand */
+	markSent: ['failed']
+} as const satisfies Record<string, readonly SocialStatus[]>;
+
+export type DeliveryAction = keyof typeof deliveryActions;
+
+export function canApply(action: DeliveryAction, status: SocialStatus): boolean {
+	return (deliveryActions[action] as readonly SocialStatus[]).includes(status);
+}
+
+export type DeliveryPatch = Partial<
+	Pick<
+		SocialDelivery,
+		'status' | 'nextAttemptAt' | 'claimedAt' | 'lastError' | 'sentAt' | 'externalUrl'
+	>
+>;
+
+/** Row update for an admin action; the caller restricts it to deliveryActions[action] */
+export function deliveryPatch(
+	action: DeliveryAction,
+	{ now = new Date(), externalUrl = null }: { now?: Date; externalUrl?: string | null } = {}
+): DeliveryPatch {
+	switch (action) {
+		case 'retry':
+			return { status: 'pending', nextAttemptAt: now, claimedAt: null };
+		case 'skip':
+			return { status: 'skipped', lastError: 'Skipped by admin', claimedAt: null };
+		case 'markSent':
+			return { status: 'sent', sentAt: now, externalUrl, lastError: null, claimedAt: null };
+	}
 }
 
 /** Retry-After is either seconds or an HTTP date */

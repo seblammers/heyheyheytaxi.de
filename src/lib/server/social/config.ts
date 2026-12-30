@@ -5,7 +5,6 @@ import {
 	SOCIAL_DELAY_MINUTES,
 	SOCIAL_MAX_PER_RUN,
 	SOCIAL_MAX_ATTEMPTS,
-	SUPABASE_SERVICE_ROLE_KEY,
 	MASTODON_URL,
 	MASTODON_TOKEN,
 	MASTODON_VISIBILITY,
@@ -24,11 +23,10 @@ import type { SocialPlatform } from './types.ts';
 export const socialConfig = {
 	mode: SOCIAL_MODE,
 	cronSecret: SOCIAL_CRON_SECRET,
-	serviceRoleKey: SUPABASE_SERVICE_ROLE_KEY,
 	delayMinutes: SOCIAL_DELAY_MINUTES,
 	maxPerRun: SOCIAL_MAX_PER_RUN,
 	maxAttempts: SOCIAL_MAX_ATTEMPTS,
-	/** Rows are scoped by host, because dev and prod share one database */
+	/** Rows are scoped by host, so a database copied between sites keeps their state apart */
 	get site(): string {
 		return new URL(site.url).host;
 	}

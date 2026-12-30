@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { backoffMs, failureOutcome, httpError, parseRetryAfter, scrubError } from './rules.ts';
+import {
+	backoffMs,
+	canApply,
+	deliveryPatch,
+	failureOutcome,
+	httpError,
+	parseRetryAfter,
+	scrubError
+} from './rules.ts';
 import { PermanentError, RetryableError, SkipDelivery } from './types.ts';
 
 const now = new Date('2026-12-12T12:00:00Z');
@@ -79,5 +87,43 @@ describe('parseRetryAfter', () => {
 		expect(parseRetryAfter('Sat, 12 Dec 2026 12:01:00 GMT', now.getTime())).toBe(60_000);
 		expect(parseRetryAfter(null)).toBeUndefined();
 		expect(parseRetryAfter('soon')).toBeUndefined();
+	});
+});
+
+describe('admin delivery actions', () => {
+	it('never touches sent or sending rows', () => {
+		for (const action of ['retry', 'skip', 'markSent'] as const) {
+			expect(canApply(action, 'sent')).toBe(false);
+			expect(canApply(action, 'sending')).toBe(false);
+		}
+	});
+
+	it('allows each action only from its source states', () => {
+		expect(canApply('retry', 'failed')).toBe(true);
+		expect(canApply('retry', 'skipped')).toBe(true);
+		expect(canApply('retry', 'pending')).toBe(false);
+		expect(canApply('skip', 'pending')).toBe(true);
+		expect(canApply('skip', 'failed')).toBe(true);
+		expect(canApply('skip', 'skipped')).toBe(false);
+		expect(canApply('markSent', 'failed')).toBe(true);
+		expect(canApply('markSent', 'pending')).toBe(false);
+	});
+
+	it('makes a retried row due now and releases the claim', () => {
+		expect(deliveryPatch('retry', { now })).toEqual({
+			status: 'pending',
+			nextAttemptAt: now,
+			claimedAt: null
+		});
+	});
+
+	it('marks a row as sent with the optional link and clears the error', () => {
+		const url = 'https://cultur.social/@heyheyheytaxi/1';
+		expect(deliveryPatch('markSent', { now, externalUrl: url })).toMatchObject({
+			status: 'sent',
+			sentAt: now,
+			externalUrl: url,
+			lastError: null
+		});
 	});
 });

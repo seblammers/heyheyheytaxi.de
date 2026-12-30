@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { DATABASE_URL } from '$app/env/private';
 import { socialConfig } from '#lib/server/social/config.ts';
 import { runSocialPosting } from '#lib/server/social/dispatcher.ts';
 import type { RequestHandler } from './$types';
@@ -15,8 +16,8 @@ function isAuthorized(header: string | null, secret: string): boolean {
 // without writing or posting; &igContainer=1 also creates an unpublished IG container.
 export const GET: RequestHandler = async ({ request, url }) => {
 	const secret = socialConfig.cronSecret;
-	if (!secret || !socialConfig.serviceRoleKey) {
-		console.error('[social] SOCIAL_CRON_SECRET or SUPABASE_SERVICE_ROLE_KEY is not set');
+	if (!secret || !DATABASE_URL) {
+		console.error('[social] SOCIAL_CRON_SECRET or DATABASE_URL is not set');
 		return Response.json({ error: 'Not configured' }, { status: 503 });
 	}
 	if (!isAuthorized(request.headers.get('authorization'), secret)) {

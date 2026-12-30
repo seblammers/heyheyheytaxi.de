@@ -22,8 +22,7 @@ function renderUrl(loc: string, lastmod?: Date): string {
 
 export const GET: RequestHandler = async () => {
 	// A sitemap holds at most 50,000 URLs; beyond that this needs to become a
-	// sitemap index. Note that Supabase caps a single request at 1,000 rows by
-	// default, which would truncate the list even earlier.
+	// sitemap index.
 	const posts = await getPublishedPosts();
 
 	const urls = [

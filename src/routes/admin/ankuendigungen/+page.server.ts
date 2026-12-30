@@ -11,7 +11,7 @@ export const load: PageServerLoad = async () => {
 	return {
 		announcements: announcements.map((announcement) => ({
 			...announcement,
-			deliveries: deliveries.filter((delivery) => delivery.post_id === announcement.id)
+			deliveries: deliveries.filter((delivery) => delivery.postId === announcement.id)
 		}))
 	};
 };

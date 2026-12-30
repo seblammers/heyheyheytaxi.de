@@ -1,6 +1,8 @@
 import { error } from '@sveltejs/kit';
+import { desc, eq } from 'drizzle-orm';
 import { site } from '#lib/site.ts';
-import { supabase } from '#lib/server/supabase.ts';
+import { db } from '#lib/server/db/index.ts';
+import { posts } from '#lib/server/db/schema.ts';
 import { sanitizeStoryHtml } from '#lib/server/utils/sanitize.ts';
 
 /** Shared headers for RSS and sitemap: no browser cache, one hour on the CDN */
@@ -44,24 +46,25 @@ export type FeedPost = {
  * same as in src/routes/lesen/data.remote.ts.
  */
 export async function getPublishedPosts(limit?: number): Promise<FeedPost[]> {
-	let request = supabase
-		.from('posts')
-		.select('slug, title, content, created_at, updated_at')
-		.eq('status', 'approved')
-		.order('created_at', { ascending: false });
-	if (limit) request = request.limit(limit);
-
-	const { data, error: dbError } = await request;
-	if (dbError) {
+	let rows: FeedPost[];
+	try {
+		const request = db()
+			.select({
+				slug: posts.slug,
+				title: posts.title,
+				content: posts.content,
+				createdAt: posts.createdAt,
+				updatedAt: posts.updatedAt
+			})
+			.from(posts)
+			.where(eq(posts.status, 'approved'))
+			.orderBy(desc(posts.createdAt))
+			.$dynamic();
+		rows = limit ? await request.limit(limit) : await request;
+	} catch (dbError) {
 		console.error('[getPublishedPosts] Error:', dbError);
 		error(500, 'Die Geschichten konnten nicht geladen werden.');
 	}
 
-	return (data ?? []).map((post) => ({
-		slug: post.slug,
-		title: post.title,
-		content: sanitizeStoryHtml(post.content),
-		createdAt: new Date(post.created_at),
-		updatedAt: post.updated_at ? new Date(post.updated_at) : null
-	}));
+	return rows.map((post) => ({ ...post, content: sanitizeStoryHtml(post.content) }));
 }

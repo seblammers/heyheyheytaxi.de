@@ -1,59 +1,36 @@
 import { query, form, command, getRequestEvent } from '$app/server';
 import { z } from 'zod';
-import { supabase } from '#lib/server/supabase.ts';
+import { and, desc, eq, lt } from 'drizzle-orm';
 import { error, isHttpError } from '@sveltejs/kit';
-import type { PublicPost } from '#lib/server/db/schema.ts';
+import { db } from '#lib/server/db/index.ts';
+import { posts, publicPostColumns, type PublicPost } from '#lib/server/db/schema.ts';
+import { notifyModeration } from '#lib/server/admin/notify.ts';
+import { storyAuthorName, storyContent, storyTitle } from '#lib/server/story-input.ts';
 import { generateEditToken, hashToken, verifyToken } from '#lib/server/utils/token.ts';
-import { sanitizeStoryHtml, textLength } from '#lib/server/utils/sanitize.ts';
+import { sanitizeStoryHtml } from '#lib/server/utils/sanitize.ts';
 import { checkRateLimit, getClientIP } from '#lib/server/utils/rateLimit.ts';
 
-// Only columns that are safe to expose. Query results are serialized to the
-// browser, so author_email and edit_token_hash must never be selected here.
-const PUBLIC_COLUMNS =
-	'id, slug, title, content, author_name, status, like_count, created_at, updated_at';
+// Query results are serialized to the browser, so every select here uses
+// publicPostColumns: author_email and edit_token_hash must never be selected.
 
-// Supabase returns snake_case, we need to transform to camelCase
-type SupabasePost = {
-	id: string;
-	slug: string;
-	title: string;
-	content: string;
-	author_name: string | null;
-	status: 'pending' | 'approved' | 'rejected';
-	like_count: number;
-	created_at: string;
-	updated_at: string | null;
-};
-
-// Transform Supabase snake_case to camelCase for frontend
-function transformPost(post: SupabasePost): PublicPost {
+function toPublicPost(post: PublicPost): PublicPost {
 	return {
-		id: post.id,
-		slug: post.slug,
-		title: post.title,
+		...post,
 		// Sanitize on read as well: protects rows stored before sanitizing existed
 		// or written directly to the database
-		content: sanitizeStoryHtml(post.content),
-		authorName: post.author_name || null,
-		status: post.status,
-		likeCount: post.like_count || 0,
-		createdAt: new Date(post.created_at),
-		updatedAt: post.updated_at ? new Date(post.updated_at) : null
+		content: sanitizeStoryHtml(post.content)
 	};
 }
 
-// Sanitize submitted HTML, then validate the visible text length. Done in the
-// schema so violations show up as field issues in the form instead of an error page.
-const storyContent = z
-	.string()
-	.transform(sanitizeStoryHtml)
-	.refine((html) => textLength(html) >= 50, 'Deine Geschichte muss mindestens 50 Zeichen haben.');
-
-const storyTitle = z
-	.string()
-	.trim()
-	.min(3, 'Dein Titel muss mindestens 3 Zeichen haben.')
-	.max(200, 'Dein Titel darf höchstens 200 Zeichen haben');
+/** The public columns plus what the token checks need; never sent to the browser as is */
+async function findPostWithHash(slug: string) {
+	const [post] = await db()
+		.select({ ...publicPostColumns, editTokenHash: posts.editTokenHash })
+		.from(posts)
+		.where(eq(posts.slug, slug))
+		.limit(1);
+	return post ?? null;
+}
 
 // Unchecked checkboxes send no value, so SvelteKit requires booleans in form
 // schemas to be optional. The refine still makes checking the box mandatory.
@@ -81,40 +58,33 @@ function generateSlug(title: string): string {
 
 // List all approved posts
 export const getApprovedPosts = query(async () => {
-	const { data, error: dbError } = await supabase
-		.from('posts')
-		.select(PUBLIC_COLUMNS)
-		.eq('status', 'approved')
-		.order('created_at', { ascending: false });
-
-	if (dbError) {
+	try {
+		const rows = await db()
+			.select(publicPostColumns)
+			.from(posts)
+			.where(eq(posts.status, 'approved'))
+			.orderBy(desc(posts.createdAt));
+		return rows.map(toPublicPost);
+	} catch (dbError) {
 		console.error('[getApprovedPosts] Error:', dbError);
 		throw error(500, 'Die Geschichten konnten nicht geladen werden.');
 	}
-
-	return (data || []).map(transformPost);
 });
 
 // Get a single post by slug
 // Content is only returned for approved posts – pending/rejected stories
 // must not be readable by anyone who knows or guesses the slug.
 export const getPost = query(z.string(), async (slug) => {
-	const { data, error: dbError } = await supabase
-		.from('posts')
-		.select(PUBLIC_COLUMNS)
-		.eq('slug', slug)
-		.single();
-
-	if (dbError) {
+	let row: PublicPost | undefined;
+	try {
+		[row] = await db().select(publicPostColumns).from(posts).where(eq(posts.slug, slug)).limit(1);
+	} catch (dbError) {
 		console.error('[getPost] Error:', dbError);
-		if (dbError.code === 'PGRST116') {
-			throw error(404, 'Geschichte nicht gefunden');
-		}
 		throw error(500, 'Die Geschichte konnte nicht geladen werden.');
 	}
 
-	if (!data) throw error(404, 'Geschichte nicht gefunden');
-	const post = transformPost(data);
+	if (!row) throw error(404, 'Geschichte nicht gefunden');
+	const post = toPublicPost(row);
 	return post.status === 'approved' ? post : { ...post, content: '' };
 });
 
@@ -122,32 +92,28 @@ export const getPost = query(z.string(), async (slug) => {
 // Mirrors the overview's order (newest first), so "next" means the next older
 // approved story. Returns null for the last story.
 export const getNextPostSlug = query(z.string(), async (slug) => {
-	const { data: current, error: currentError } = await supabase
-		.from('posts')
-		.select('created_at')
-		.eq('slug', slug)
-		.single();
+	try {
+		const [current] = await db()
+			.select({ createdAt: posts.createdAt })
+			.from(posts)
+			.where(eq(posts.slug, slug))
+			.limit(1);
+		if (!current) {
+			console.error('[getNextPostSlug] Post not found:', slug);
+			return null;
+		}
 
-	if (currentError || !current) {
-		console.error('[getNextPostSlug] Post not found:', currentError);
+		const [next] = await db()
+			.select({ slug: posts.slug })
+			.from(posts)
+			.where(and(eq(posts.status, 'approved'), lt(posts.createdAt, current.createdAt)))
+			.orderBy(desc(posts.createdAt))
+			.limit(1);
+		return next?.slug ?? null;
+	} catch (dbError) {
+		console.error('[getNextPostSlug] Error:', dbError);
 		return null;
 	}
-
-	const { data: next, error: nextError } = await supabase
-		.from('posts')
-		.select('slug')
-		.eq('status', 'approved')
-		.lt('created_at', current.created_at)
-		.order('created_at', { ascending: false })
-		.limit(1)
-		.maybeSingle();
-
-	if (nextError) {
-		console.error('[getNextPostSlug] Error:', nextError);
-		return null;
-	}
-
-	return next?.slug ?? null;
 });
 
 // Validate edit token for a specific post
@@ -163,31 +129,27 @@ export const validateEditToken = command(
 	async ({ slug, token }) => {
 		try {
 			// Get post to verify token
-			const { data: post, error: selectError } = await supabase
-				.from('posts')
-				.select(`${PUBLIC_COLUMNS}, edit_token_hash`)
-				.eq('slug', slug)
-				.single();
+			const post = await findPostWithHash(slug);
 
-			if (selectError || !post) {
-				console.error('[validateEditToken] Post not found:', selectError);
+			if (!post) {
+				console.error('[validateEditToken] Post not found:', slug);
 				return { valid: false, reason: 'Geschichte nicht gefunden' };
 			}
 
 			// If post has no token hash, it's an old post that can't be edited
-			if (!post.edit_token_hash) {
+			if (!post.editTokenHash) {
 				return { valid: false, reason: 'Diese Geschichte kann nicht bearbeitet werden' };
 			}
 
 			// Verify token
-			const isValid = await verifyToken(token, post.edit_token_hash);
+			const isValid = await verifyToken(token, post.editTokenHash);
 			if (!isValid) {
 				return { valid: false, reason: 'Dieser Geheimcode passt nicht zu dieser Geschichte' };
 			}
 
 			// eslint-disable-next-line @typescript-eslint/no-unused-vars
-			const { edit_token_hash, ...publicPost } = post;
-			return { valid: true, post: transformPost(publicPost) };
+			const { editTokenHash, ...publicPost } = post;
+			return { valid: true, post: toPublicPost(publicPost) };
 		} catch (err) {
 			console.error('[validateEditToken] Error:', err);
 			return { valid: false, reason: 'Der Geheimcode konnte nicht geprüft werden' };
@@ -201,11 +163,7 @@ export const submitPost = form(
 		title: storyTitle,
 		content: storyContent,
 		// Required: CC BY-SA demands attribution. Pseudonyms are fine.
-		authorName: z
-			.string()
-			.trim()
-			.min(1, 'Bitte gib einen Namen an – ein Pseudonym ist völlig in Ordnung.')
-			.max(100, 'Der Name darf höchstens 100 Zeichen haben.'),
+		authorName: storyAuthorName,
 		authorEmail: z.union([z.string().length(0), z.email()]).optional(),
 		// Checked server-side too, so consent can't be skipped with a crafted request
 		licenseAccepted: requiredCheckbox(
@@ -239,24 +197,24 @@ export const submitPost = form(
 			const editToken = generateEditToken();
 			const editTokenHash = await hashToken(editToken);
 
-			const { error: dbError } = await supabase
-				.from('posts')
-				.insert({
-					title,
-					content,
-					author_name: authorName,
-					author_email: authorEmail || null,
-					slug,
-					status: 'pending',
-					edit_token_hash: editTokenHash
-				})
-				.select();
-
-			if (dbError) {
+			try {
+				await db()
+					.insert(posts)
+					.values({
+						title,
+						content,
+						authorName,
+						authorEmail: authorEmail || null,
+						slug,
+						status: 'pending',
+						editTokenHash
+					});
+			} catch (dbError) {
 				console.error('[submitPost] Database error:', dbError);
 				throw error(500, 'Die Geschichte konnte nicht gespeichert werden.');
 			}
 
+			await notifyModeration();
 			return { success: true, slug, editToken };
 		} catch (err) {
 			// Intentional HTTP errors are passed through to the error page as-is
@@ -278,18 +236,14 @@ export const updatePost = form(
 	async ({ slug, token, title, content }) => {
 		try {
 			// Get post to verify token
-			const { data: post, error: selectError } = await supabase
-				.from('posts')
-				.select('edit_token_hash')
-				.eq('slug', slug)
-				.single();
+			const post = await findPostWithHash(slug);
 
-			if (selectError || !post) {
-				console.error('[updatePost] Post not found:', selectError);
+			if (!post) {
+				console.error('[updatePost] Post not found:', slug);
 				throw error(404, 'Geschichte nicht gefunden');
 			}
 
-			if (!post.edit_token_hash) {
+			if (!post.editTokenHash) {
 				throw error(
 					403,
 					'Diese Geschichte kann nicht bearbeitet werden, weil sie keinen Geheimcode hat.'
@@ -297,34 +251,30 @@ export const updatePost = form(
 			}
 
 			// Verify token
-			const isValid = await verifyToken(token, post.edit_token_hash);
+			const isValid = await verifyToken(token, post.editTokenHash);
 			if (!isValid) {
 				throw error(403, 'Dieser Geheimcode passt nicht zu dieser Geschichte.');
 			}
 
 			// Update post
-			const { data: updatedPost, error: updateError } = await supabase
-				.from('posts')
-				.update({
+			const updated = await db()
+				.update(posts)
+				.set({
 					title,
 					content,
 					status: 'pending', // Set back to pending for re-moderation
-					updated_at: new Date().toISOString()
+					updatedAt: new Date()
 				})
-				.eq('slug', slug)
-				.select()
-				.single();
+				.where(eq(posts.slug, slug))
+				.returning({ id: posts.id });
 
-			if (updateError) {
-				console.error('[updatePost] Update error:', updateError);
-				throw error(500, 'Die Änderungen konnten nicht gespeichert werden.');
-			}
-
-			if (!updatedPost) {
+			if (updated.length !== 1) {
 				console.error('[updatePost] No post returned after update');
 				throw error(500, 'Die Änderungen konnten nicht gespeichert werden.');
 			}
 
+			// Back in the queue only if it had left it; editing a pending story changes nothing
+			if (post.status !== 'pending') await notifyModeration();
 			return { success: true, slug };
 		} catch (err) {
 			if (isHttpError(err)) throw err;
@@ -343,34 +293,25 @@ export const deletePost = form(
 	async ({ slug, token }) => {
 		try {
 			// Get post to verify token
-			const { data: post, error: selectError } = await supabase
-				.from('posts')
-				.select('edit_token_hash')
-				.eq('slug', slug)
-				.single();
+			const post = await findPostWithHash(slug);
 
-			if (selectError || !post) {
-				console.error('[deletePost] Post not found:', selectError);
+			if (!post) {
+				console.error('[deletePost] Post not found:', slug);
 				throw error(404, 'Geschichte nicht gefunden');
 			}
 
-			if (!post.edit_token_hash) {
+			if (!post.editTokenHash) {
 				throw error(403, 'Diese Geschichte kann nicht gelöscht werden.');
 			}
 
 			// Verify token
-			const isValid = await verifyToken(token, post.edit_token_hash);
+			const isValid = await verifyToken(token, post.editTokenHash);
 			if (!isValid) {
 				throw error(403, 'Dieser Geheimcode passt nicht zu dieser Geschichte.');
 			}
 
 			// Delete post
-			const { error: deleteError } = await supabase.from('posts').delete().eq('slug', slug);
-
-			if (deleteError) {
-				console.error('[deletePost] Delete error:', deleteError);
-				throw error(500, 'Die Geschichte konnte nicht gelöscht werden.');
-			}
+			await db().delete(posts).where(eq(posts.slug, slug));
 
 			return { success: true };
 		} catch (err) {

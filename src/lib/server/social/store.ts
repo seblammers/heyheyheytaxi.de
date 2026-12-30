@@ -1,50 +1,34 @@
-import type { SocialStatus } from '#lib/server/db/schema.ts';
-import { serviceClient } from '#lib/server/db/service.ts';
+import { and, asc, desc, eq, inArray, lt, lte, sql } from 'drizzle-orm';
+import { db } from '#lib/server/db/index.ts';
+import { socialDeliveries as table, type SocialDelivery } from '#lib/server/db/schema.ts';
+import { deliveryActions, deliveryPatch, type DeliveryAction } from './rules.ts';
 import type { SocialItem, SocialPlatform, SocialSource } from './types.ts';
 
-const TABLE = 'social_deliveries';
+export type { SocialDelivery };
 
-/** Row as returned by PostgREST (snake_case, timestamps as strings) */
-export type DeliveryRow = {
-	site: string;
-	post_id: string;
-	platform: SocialPlatform;
-	source: SocialSource;
-	status: SocialStatus;
-	slug: string;
-	attempts: number;
-	claimed_at: string | null;
-	created_at: string;
-};
+type Key = Pick<SocialDelivery, 'site' | 'postId' | 'platform'>;
 
-type Key = Pick<DeliveryRow, 'site' | 'post_id' | 'platform'>;
+/** Columns the dispatcher may update */
+type Patch = Partial<
+	Pick<
+		SocialDelivery,
+		| 'status'
+		| 'attempts'
+		| 'lastError'
+		| 'nextAttemptAt'
+		| 'claimedAt'
+		| 'sentAt'
+		| 'externalId'
+		| 'externalUrl'
+	>
+>;
 
-/** Columns that may be updated, in database naming */
-type Patch = Partial<{
-	status: SocialStatus;
-	attempts: number;
-	last_error: string | null;
-	next_attempt_at: string;
-	claimed_at: string | null;
-	sent_at: string;
-	external_id: string;
-	external_url: string | null;
-}>;
-
-const ROW_COLUMNS =
-	'site, post_id, platform, source, status, slug, attempts, claimed_at, created_at';
-
-function fail(action: string, message: string): never {
-	throw new Error(`[social] ${action} failed: ${message}`);
-}
-
-function updateByKey(key: Key, patch: Patch) {
-	return serviceClient()
-		.from(TABLE)
-		.update(patch)
-		.eq('site', key.site)
-		.eq('post_id', key.post_id)
-		.eq('platform', key.platform);
+function byKey(key: Key) {
+	return and(
+		eq(table.site, key.site),
+		eq(table.postId, key.postId),
+		eq(table.platform, key.platform)
+	);
 }
 
 /** IDs of all items of one source that already have a row for this platform */
@@ -53,14 +37,11 @@ export async function knownPostIds(
 	platform: SocialPlatform,
 	source: SocialSource
 ): Promise<Set<string>> {
-	const { data, error } = await serviceClient()
-		.from(TABLE)
-		.select('post_id')
-		.eq('site', site)
-		.eq('platform', platform)
-		.eq('source', source);
-	if (error) fail('Loading deliveries', error.message);
-	return new Set(data.map((row) => row.post_id as string));
+	const rows = await db()
+		.select({ postId: table.postId })
+		.from(table)
+		.where(and(eq(table.site, site), eq(table.platform, platform), eq(table.source, source)));
+	return new Set(rows.map((row) => row.postId));
 }
 
 /** Insert rows; existing ones are left alone, so concurrent runs can't overwrite state */
@@ -68,21 +49,22 @@ export async function insertDeliveries(
 	site: string,
 	platform: SocialPlatform,
 	items: SocialItem[],
-	status: Extract<SocialStatus, 'pending' | 'skipped'>
+	status: Extract<SocialDelivery['status'], 'pending' | 'skipped'>
 ): Promise<void> {
 	if (!items.length) return;
-	const rows = items.map((item) => ({
-		site,
-		platform,
-		status,
-		source: item.kind,
-		post_id: item.id,
-		slug: item.slug
-	}));
-	const { error } = await serviceClient()
-		.from(TABLE)
-		.upsert(rows, { onConflict: 'site,post_id,platform', ignoreDuplicates: true });
-	if (error) fail('Inserting deliveries', error.message);
+	await db()
+		.insert(table)
+		.values(
+			items.map((item) => ({
+				site,
+				platform,
+				status,
+				source: item.kind,
+				postId: item.id,
+				slug: item.slug
+			}))
+		)
+		.onConflictDoNothing({ target: [table.site, table.postId, table.platform] });
 }
 
 /** Pending rows that are due and past the posting delay, first seen first */
@@ -90,41 +72,39 @@ export async function dueDeliveries(
 	site: string,
 	platform: SocialPlatform,
 	{ delayMinutes, limit, now = new Date() }: { delayMinutes: number; limit: number; now?: Date }
-): Promise<DeliveryRow[]> {
-	const seenBefore = new Date(now.getTime() - delayMinutes * 60_000).toISOString();
-	const { data, error } = await serviceClient()
-		.from(TABLE)
-		.select(ROW_COLUMNS)
-		.eq('site', site)
-		.eq('platform', platform)
-		.eq('status', 'pending')
-		.lte('next_attempt_at', now.toISOString())
-		.lte('created_at', seenBefore)
-		.order('created_at', { ascending: true })
-		.order('post_id', { ascending: true })
+): Promise<SocialDelivery[]> {
+	const seenBefore = new Date(now.getTime() - delayMinutes * 60_000);
+	return db()
+		.select()
+		.from(table)
+		.where(
+			and(
+				eq(table.site, site),
+				eq(table.platform, platform),
+				eq(table.status, 'pending'),
+				lte(table.nextAttemptAt, now),
+				lte(table.createdAt, seenBefore)
+			)
+		)
+		.orderBy(asc(table.createdAt), asc(table.postId))
 		.limit(limit);
-	if (error) fail('Loading due deliveries', error.message);
-	return data as DeliveryRow[];
 }
 
 /**
  * Atomically moves a row from pending to sending. A single UPDATE … WHERE
- * status = 'pending', so only one run (dev or prod, overlapping or not) wins.
+ * status = 'pending', so only one run (overlapping or not) wins.
  */
 export async function claimDelivery(key: Key, now = new Date()): Promise<boolean> {
-	const { data, error } = await updateByKey(key, {
-		status: 'sending',
-		claimed_at: now.toISOString()
-	})
-		.eq('status', 'pending')
-		.select('post_id');
-	if (error) fail('Claiming delivery', error.message);
-	return data.length === 1;
+	const claimed = await db()
+		.update(table)
+		.set({ status: 'sending', claimedAt: now })
+		.where(and(byKey(key), eq(table.status, 'pending')))
+		.returning({ postId: table.postId });
+	return claimed.length === 1;
 }
 
 export async function updateDelivery(key: Key, patch: Patch): Promise<void> {
-	const { error } = await updateByKey(key, patch);
-	if (error) fail('Updating delivery', error.message);
+	await db().update(table).set(patch).where(byKey(key));
 }
 
 /** Rows a crashed run left in `sending` */
@@ -132,69 +112,66 @@ export async function staleSending(
 	site: string,
 	platform: SocialPlatform,
 	olderThan: Date
-): Promise<DeliveryRow[]> {
-	const { data, error } = await serviceClient()
-		.from(TABLE)
-		.select(ROW_COLUMNS)
-		.eq('site', site)
-		.eq('platform', platform)
-		.eq('status', 'sending')
-		.lt('claimed_at', olderThan.toISOString());
-	if (error) fail('Loading stale deliveries', error.message);
-	return data as DeliveryRow[];
+): Promise<SocialDelivery[]> {
+	return db()
+		.select()
+		.from(table)
+		.where(
+			and(
+				eq(table.site, site),
+				eq(table.platform, platform),
+				eq(table.status, 'sending'),
+				lt(table.claimedAt, olderThan)
+			)
+		);
 }
 
-// --- Admin (plans/admin-plan.md §4) ---
+// --- Admin (plans/admin-plan.md §4, plans/supabase-to-postgres_v1.md §4) ---
 
-/** Everything the admin shows about a delivery */
-export type DeliveryDetails = DeliveryRow & {
-	external_url: string | null;
-	last_error: string | null;
-	next_attempt_at: string;
-	sent_at: string | null;
-};
-
-const DETAIL_COLUMNS = `${ROW_COLUMNS}, external_url, last_error, next_attempt_at, sent_at`;
-
-export async function deliveriesForPost(site: string, postId: string): Promise<DeliveryDetails[]> {
-	const { data, error } = await serviceClient()
-		.from(TABLE)
-		.select(DETAIL_COLUMNS)
-		.eq('site', site)
-		.eq('post_id', postId)
-		.order('platform');
-	if (error) fail('Loading deliveries for post', error.message);
-	return data as DeliveryDetails[];
+export async function deliveriesForPost(site: string, postId: string): Promise<SocialDelivery[]> {
+	return db()
+		.select()
+		.from(table)
+		.where(and(eq(table.site, site), eq(table.postId, postId)))
+		.orderBy(asc(table.platform));
 }
 
 /** Rows that need attention or are about to go out, newest first */
-export async function openDeliveries(site: string): Promise<DeliveryDetails[]> {
-	const { data, error } = await serviceClient()
-		.from(TABLE)
-		.select(DETAIL_COLUMNS)
-		.eq('site', site)
-		.in('status', ['failed', 'sending', 'pending'])
-		.order('created_at', { ascending: false })
+export async function openDeliveries(site: string): Promise<SocialDelivery[]> {
+	return db()
+		.select()
+		.from(table)
+		.where(and(eq(table.site, site), inArray(table.status, ['failed', 'sending', 'pending'])))
+		.orderBy(desc(table.createdAt))
 		.limit(100);
-	if (error) fail('Loading open deliveries', error.message);
-	return data as DeliveryDetails[];
+}
+
+/** Finished rows (sent or skipped), most recent first */
+export async function recentDeliveries(site: string): Promise<SocialDelivery[]> {
+	return db()
+		.select()
+		.from(table)
+		.where(and(eq(table.site, site), inArray(table.status, ['sent', 'skipped'])))
+		.orderBy(desc(sql`coalesce(${table.sentAt}, ${table.createdAt})`))
+		.limit(100);
 }
 
 /**
- * Queues a failed or skipped row again, due right away (the posting delay counts
- * from first sight, which lies in the past). Only from those two states, so a
- * click can never re-send something that was sent or is being sent.
+ * Applies an admin action (retry, skip, mark as sent). The WHERE clause repeats
+ * the allowed source states, so a row that changed in the meantime (e.g. a run
+ * claimed it) is left alone and the caller gets false.
  */
-export async function requeueDelivery(key: Key): Promise<boolean> {
-	const { data, error } = await updateByKey(key, {
-		status: 'pending',
-		next_attempt_at: new Date().toISOString(),
-		claimed_at: null
-	})
-		.in('status', ['failed', 'skipped'])
-		.select('post_id');
-	if (error) fail('Requeueing delivery', error.message);
-	return data.length === 1;
+export async function applyDeliveryAction(
+	key: Key,
+	action: DeliveryAction,
+	options: { externalUrl?: string | null } = {}
+): Promise<boolean> {
+	const changed = await db()
+		.update(table)
+		.set(deliveryPatch(action, options))
+		.where(and(byKey(key), inArray(table.status, [...deliveryActions[action]])))
+		.returning({ postId: table.postId });
+	return changed.length === 1;
 }
 
 /**
@@ -202,26 +179,25 @@ export async function requeueDelivery(key: Key): Promise<boolean> {
  * queues fresh rows (with a fresh delay). Sent rows stay as the record of what went out.
  */
 export async function deleteUnsentDeliveries(site: string, postId: string): Promise<void> {
-	const { error } = await serviceClient()
-		.from(TABLE)
-		.delete()
-		.eq('site', site)
-		.eq('post_id', postId)
-		.in('status', ['pending', 'failed', 'skipped']);
-	if (error) fail('Deleting unsent deliveries', error.message);
+	await db()
+		.delete(table)
+		.where(
+			and(
+				eq(table.site, site),
+				eq(table.postId, postId),
+				inArray(table.status, ['pending', 'failed', 'skipped'])
+			)
+		);
 }
 
 /** All deliveries of one source on this site, e.g. for the announcement list */
 export async function deliveriesForSource(
 	site: string,
 	source: SocialSource
-): Promise<DeliveryDetails[]> {
-	const { data, error } = await serviceClient()
-		.from(TABLE)
-		.select(DETAIL_COLUMNS)
-		.eq('site', site)
-		.eq('source', source)
-		.order('platform');
-	if (error) fail('Loading deliveries for source', error.message);
-	return data as DeliveryDetails[];
+): Promise<SocialDelivery[]> {
+	return db()
+		.select()
+		.from(table)
+		.where(and(eq(table.site, site), eq(table.source, source)))
+		.orderBy(asc(table.platform));
 }

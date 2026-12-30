@@ -8,7 +8,7 @@ import {
 	withdrawAnnouncement
 } from '#lib/server/admin/announcements.ts';
 import { readAnnouncementInput } from '#lib/server/admin/announcement-input.ts';
-import { retryDelivery } from '#lib/server/admin/social.ts';
+import { changeDelivery } from '#lib/server/admin/social.ts';
 import { enabledPlatforms, socialConfig } from '#lib/server/social/config.ts';
 import { deleteUnsentDeliveries, deliveriesForPost } from '#lib/server/social/store.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -79,5 +79,5 @@ export const actions: Actions = {
 		redirect(303, '/admin/ankuendigungen');
 	},
 
-	retry: ({ request }) => retryDelivery(request)
+	delivery: ({ request }) => changeDelivery(request)
 };

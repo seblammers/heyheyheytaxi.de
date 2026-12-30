@@ -1,4 +1,5 @@
 import { NOTIFY_TO_EMAIL } from '$app/env/private';
+import { absoluteUrl } from '#lib/server/feed-utils.ts';
 import { sendEmail } from '#lib/server/mail.ts';
 
 /**
@@ -14,7 +15,7 @@ export async function sendAlert(subject: string, lines: string[]): Promise<void>
 		await sendEmail({
 			to: NOTIFY_TO_EMAIL,
 			subject: `Social Posting: ${subject}`,
-			text: [...lines, '', 'Status: Tabelle social_deliveries im Supabase-Dashboard'].join('\n')
+			text: [...lines, '', `Status: ${absoluteUrl('/admin/social')}`].join('\n')
 		});
 	} catch (error) {
 		console.error('[social] Alert email failed:', error);

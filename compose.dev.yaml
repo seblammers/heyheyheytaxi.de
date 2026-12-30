@@ -1,0 +1,19 @@
+# Local Postgres for development (plans/supabase-to-postgres_v1.md, D8).
+# Start: npm run db:up · URL: postgres://heyheyheytaxi:heyheyheytaxi@localhost:5433/heyheyheytaxi
+# The app applies the migrations in drizzle/ on start. Fill it with data from a dump:
+# scripts/db/copy-supabase-data.sh, or pg_restore of a dev DB backup.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: heyheyheytaxi
+      POSTGRES_PASSWORD: heyheyheytaxi
+      POSTGRES_DB: heyheyheytaxi
+    ports:
+      # Only on localhost, never on the network
+      - 127.0.0.1:5433:5432
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+volumes:
+  postgres-data:

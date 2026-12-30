@@ -4,7 +4,9 @@ import type { ComponentProps } from 'svelte';
 import { error } from '@sveltejs/kit';
 import { ImageResponse } from '@ethercorps/sveltekit-og';
 import { ImageResponse as TakumiImageResponse } from '@ethercorps/sveltekit-og/takumi';
-import { supabase } from '#lib/server/supabase.ts';
+import { and, eq } from 'drizzle-orm';
+import { db } from '#lib/server/db/index.ts';
+import { posts } from '#lib/server/db/schema.ts';
 import { storyPreview } from '#lib/server/story-preview.ts';
 import { announcementLogoPose } from '#lib/server/announcement-logo.ts';
 import OgImage from '#lib/components/OgImage.svelte';
@@ -109,14 +111,14 @@ async function instagramResponse(props: ComponentProps<typeof OgImage>) {
  * or rejected stories must not be publicly rendered (moderation hasn't cleared them).
  */
 export async function findApprovedStory(slug: string) {
-	const { data: post, error: dbError } = await supabase
-		.from('posts')
-		.select('title, content')
-		.eq('slug', slug)
-		.eq('status', 'approved')
-		.maybeSingle();
-
-	if (dbError) {
+	let post: { title: string; content: string } | undefined;
+	try {
+		[post] = await db()
+			.select({ title: posts.title, content: posts.content })
+			.from(posts)
+			.where(and(eq(posts.slug, slug), eq(posts.status, 'approved')))
+			.limit(1);
+	} catch (dbError) {
 		console.error('[og] Error:', dbError);
 		error(500, 'Bild konnte nicht erstellt werden');
 	}
