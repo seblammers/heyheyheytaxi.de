@@ -502,4 +502,7 @@ target):
 - Healthcheck was turned off once in the UI; that save also set the host back to `localhost`. Turned on
   again through the API (`127.0.0.1`, `/`, port 3000), deploy `8ryc1wb…` finished with the check passing.
   In the UI, always check the switch and the host together.
+- Sebastian on dev: copy script ended with OK; stories show; test story submitted → P15 sent the
+  email (Resend: "sent" to the correct address, no `[moderation]` error in the log). Waiting for
+  "delivered" in Resend; if it bounces or stays "sent", it is a delivery issue, not the app.
 - Next: §9 test list on dev. Supabase vars are still set on dev (unused); remove at cutover (§10.9).
