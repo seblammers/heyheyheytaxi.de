@@ -300,6 +300,8 @@ fail). Dev DB: the dev app does it on start. Prod DB: `npm run db:migrate` over 
 4. Prod app: **nothing until the cutover.**
 5. Enable a healthcheck on both apps (HTTP `/`), so a failed migration in `init` leaves the old
    container running instead of a dead site.
+   **Host must be `127.0.0.1`, not `localhost`:** in `node:22-alpine`, `wget localhost` goes to IPv6
+   `::1`, but the app listens on IPv4 only, so the check fails and the deploy is rolled back.
 
 ---
 
@@ -484,3 +486,17 @@ target):
 3. Merge `feat/postgres` → `develop`, push → dev deploys and migrates the empty DB.
 4. On the server: `bash copy-supabase-data.sh <dev-db-container>` (copy `scripts/db/` there first).
 5. §9 test list on dev.
+
+### 2026-12-30 – Phase 3: dev runs on the new DB
+
+- Sebastian: `heyheyheytaxi-dev-postgres` (`kavke2nt8gj0xb64g3riynaf`, nutcracker2, not public, user/DB
+  `heyheyheytaxi`), `DATABASE_URL` + healthcheck on the dev app.
+- `feat/postgres` fast-forwarded into `develop` (`00cb43c`). First deploy **failed** on the healthcheck:
+  host `localhost` → IPv6 `::1`, app on IPv4 only (reproduced with the image: `wget localhost` refused,
+  `wget 127.0.0.1` OK). The app and the migration were fine. Set `health_check_host = 127.0.0.1` through
+  the Coolify API, redeployed: finished. §7.5 updated; prod needs the same setting.
+- Dev check from outside: pages, RSS (11 items), sitemap, remote query with data, `/admin` 401,
+  cron 401 (not 503: `DATABASE_URL` and secret set).
+- Coolify shows `running:unknown` for both apps; prod (no healthcheck) shows the same, so this is not
+  a sign of a problem.
+- Next: §9 test list on dev. Supabase vars are still set on dev (unused); remove at cutover (§10.9).
