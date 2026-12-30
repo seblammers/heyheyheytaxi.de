@@ -24,3 +24,5 @@ vite.config.ts.timestamp-*
 
 
 .pi/
+# DB inspection output (plans/supabase-to-postgres_v1.md): dumps hold personal data and secrets
+hhht-supabase-*/

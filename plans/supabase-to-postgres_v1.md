@@ -3,6 +3,8 @@
 **Status:** plan, nothing implemented. Decided 2026-12-30: D1 two DBs, Sebastian runs all server
 commands (D10), no S3 yet (D11), admin parity P4–P10 complete, only Sebastian uses Studio.
 Other decisions in §2 are proposals; open points in §14.
+**Phase 0 done 2026-12-30:** results in §1.3. They add P15 (new-submission email) and two
+security items (S1, S2).
 **Date:** 2026-12-30
 **Replaces:** the deferred "Supabase lockdown" (plans/project-status.md §6). Its "Alternative" is this plan.
 
@@ -50,17 +52,41 @@ can be done in `/admin`, or with a documented runbook (§12).
 | `drizzle/migrations/add_social_deliveries.sql` | hand-written          | table `social_deliveries`, index, RLS, revoke, comments                         | Supabase SQL editor                        |
 | `drizzle/migrations/add_announcements.sql`     | hand-written          | table `announcements` with 4 CHECK constraints, `social_deliveries.source`, RLS | Supabase SQL editor                        |
 
-**Drift found:**
+**Drift found** (confirmed in Phase 0, §1.3):
 
 - `posts.author_email` is in `schema.ts` and used by the code, but **no migration adds it**. It was added
-  in Studio.
-- `posts.created_at` / `updated_at` are `timestamp` **without** time zone in Drizzle. Real type unknown.
+  in Studio. It exists in the live DB (`text`, nullable).
+- `posts.created_at` / `updated_at` are `timestamp` **without** time zone, in Drizzle and in the live DB.
+  Server time zone is UTC, and the app writes UTC ISO strings, so all values are UTC.
 - CHECK constraints (`announcements_*`, `status in (…)`, `platform in (…)`) exist only in hand-written SQL,
   not in `schema.ts`.
 - `drizzle/meta/_journal.json` knows only 0000 and 0001. `db:migrate` against Supabase today would fail
   or do nothing useful.
 
 → The live DB is the source of truth. §6.1 reads it; §6.2 builds one new baseline from it.
+
+### 1.3 Phase 0 results (live DB, 2026-12-30)
+
+Source: `scripts/db/inspect-supabase.sh`, output in `hhht-supabase-2026-12-30_1331/` (git-ignored: the
+dumps hold personal data and an API key).
+
+| Topic                | Result                                                                                                                                                                                                                                                                                                                                                                                                           | Consequence                                                                       |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| **Hidden logic**     | Trigger `on_post_insert` on `posts` → function `notify_on_first_pending_post()`. After each insert it counts pending stories. If the count is 1 (queue was empty), it sends an email to the Resend API through `pg_net`. Sender `info@heyheyheytaxi.de`, recipient hard-coded in the function, subject "New pending post submitted", body = post id. Edits that reset a story to `pending` (UPDATE) send nothing | Not in the repo. Without a replacement, moderation emails stop silently → **P15** |
+| **Secret in the DB** | Table `public._secrets` (1 row: `RESEND_API_KEY`, read by the trigger). RLS on, policy "allow internal read" `SELECT USING (true)` for all roles, `anon` has ALL grants                                                                                                                                                                                                                                          | **S1** below. Never copy this table                                               |
+| Tables               | `posts` 12 (11 approved, 1 rejected, 4 with email, all with token hash), `announcements` 9 (all `ready`), `social_deliveries` 60 (all `site = heyheyheytaxi.de`, only `sent` and `skipped`, 0 `sending`)                                                                                                                                                                                                         | Small: the copy takes seconds. No dev rows                                        |
+| Schema               | Matches `schema.ts` + hand-written SQL: all CHECK constraints, PK, `social_deliveries_due` index, enum `post_status`, 4 comments                                                                                                                                                                                                                                                                                 | Baseline = live schema without `_secrets`, trigger, function, RLS, grants         |
+| Grants               | `anon`/`authenticated`: ALL on `posts` (RLS off) and `_secrets`. `announcements`, `social_deliveries`: only `service_role`                                                                                                                                                                                                                                                                                       | **S2** below                                                                      |
+| Supabase features    | `auth.users` 0, `storage.buckets` 0, `storage.objects` 0, database webhooks 0, `vault.secrets` 0, no `pg_cron`. Edge Functions: only the default `hello` and `main`. Realtime: only Supabase-internal tables                                                                                                                                                                                                     | Nothing else to migrate                                                           |
+| Extensions           | Supabase defaults (`pg_net`, `pgcrypto`, `uuid-ossp`, `pg_graphql`, …). App needs only `gen_random_uuid()`, built into Postgres 13+                                                                                                                                                                                                                                                                              | No extension in the new DB                                                        |
+| Server               | Postgres 15.8, time zone UTC, DB 13 MB                                                                                                                                                                                                                                                                                                                                                                           | D5 conversion with `PGTZ=UTC` is correct                                          |
+
+**Security findings**
+
+| #   | Finding                                                                                                                                                                                                   | Severity | Fix                                                                                                                                                                                                                      |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1  | The Resend API key in `_secrets` can be read by anyone who has the anon key, through the public Kong REST API (`/rest/v1/_secrets`). The anon key is only in server env, but Supabase treats it as public | High     | Cutover: rotate the Resend key (new key only in the app env, delete the old key in Resend). Optional now, needs a prod DB change: `revoke all on public._secrets from anon, authenticated` + function `security definer` |
+| S2  | `anon` can read, change and delete all `posts` rows (incl. emails and token hashes), RLS off. Known (project-status §6)                                                                                   | Medium   | Removed by the migration (no PostgREST any more)                                                                                                                                                                         |
 
 ### 1.2 Code that talks to Supabase (all must change)
 
@@ -119,22 +145,23 @@ hooks.server.ts  init: migrate({ migrationsFolder: 'drizzle' })
 
 Collected from the code, alert emails and the plans (table editor, SQL editor, dashboard mentions).
 
-| #   | Action in Supabase Studio today                                                                   | Where it came from                               | Replacement                                                                                                                                              | Status                                               |
-| --- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| P1  | Approve / reject / reopen story                                                                   | project-status decision 5                        | `/admin/geschichten`                                                                                                                                     | exists                                               |
-| P2  | Retry failed delivery (`failed` → `pending`)                                                      | alert email text                                 | Button "Erneut versuchen"                                                                                                                                | exists                                               |
-| P3  | Post a skipped/backlog story (`skipped` → `pending`)                                              | social plan §12 step 8                           | Button "Doch posten"                                                                                                                                     | exists                                               |
-| P4  | **Mark as posted** after "Senden unterbrochen": post did appear (`failed` → `sent`, optional URL) | alert "Bitte prüfen, ob der Post erschienen ist" | New action `markSent` + URL field                                                                                                                        | **new**                                              |
-| P5  | **Do not post** a queued or failed delivery (`pending`/`failed` → `skipped`)                      | table editor                                     | New action `skip` "Nicht posten"                                                                                                                         | **new**                                              |
-| P6  | See failed / stuck rows                                                                           | social plan §12 "Monitoring"                     | `/admin/social` (pending, sending, failed)                                                                                                               | exists; add tab "Verlauf" (sent + skipped, last 100) |
-| P7  | **Edit a story** (typo, remove personal data from the text, change author name)                   | table editor                                     | `/admin/geschichten/[id]`: form for title, content (SimpleEditor), author name. Same sanitizing and limits as `updatePost`. Status stays                 | **new**                                              |
-| P8  | **Delete a story** (spam, takedown, GDPR erasure)                                                 | table editor                                     | Action `delete` with confirm. Shows links of already sent social posts (must be deleted by hand). Delivery rows stay (no FK, dispatcher skips "Deleted") | **new**                                              |
-| P9  | **Remove author email** (GDPR erasure, keep the story)                                            | table editor                                     | Button "E-Mail entfernen" on the story                                                                                                                   | **new**                                              |
-| P10 | **Find stories of one person** (GDPR access/erasure request)                                      | SQL editor                                       | Search field `?q=` on `/admin/geschichten` over title, slug, author name, email (`ilike`, all statuses)                                                  | **new**                                              |
-| P11 | Create / edit / release / withdraw / delete announcements                                         | –                                                | `/admin/ankuendigungen`                                                                                                                                  | exists                                               |
-| P12 | Clean up test data (dev)                                                                          | admin-progress 2026-12-12                        | Separate dev DB (D1) + P8; rest via runbook §12                                                                                                          | covered                                              |
-| P13 | Ad-hoc SQL, schema changes, inspect data                                                          | SQL editor                                       | Schema: Drizzle migrations in the repo. Ad-hoc: runbook §12 (`psql` in Coolify terminal, `drizzle-kit studio` over SSH tunnel)                           | covered                                              |
-| P14 | Backups / restore                                                                                 | Supabase (unclear if configured)                 | Coolify scheduled backup to S3 + one test restore (§7)                                                                                                   | **new**                                              |
+| #   | Action in Supabase Studio today                                                                   | Where it came from                               | Replacement                                                                                                                                                                              | Status                                               |
+| --- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| P1  | Approve / reject / reopen story                                                                   | project-status decision 5                        | `/admin/geschichten`                                                                                                                                                                     | exists                                               |
+| P2  | Retry failed delivery (`failed` → `pending`)                                                      | alert email text                                 | Button "Erneut versuchen"                                                                                                                                                                | exists                                               |
+| P3  | Post a skipped/backlog story (`skipped` → `pending`)                                              | social plan §12 step 8                           | Button "Doch posten"                                                                                                                                                                     | exists                                               |
+| P4  | **Mark as posted** after "Senden unterbrochen": post did appear (`failed` → `sent`, optional URL) | alert "Bitte prüfen, ob der Post erschienen ist" | New action `markSent` + URL field                                                                                                                                                        | **new**                                              |
+| P5  | **Do not post** a queued or failed delivery (`pending`/`failed` → `skipped`)                      | table editor                                     | New action `skip` "Nicht posten"                                                                                                                                                         | **new**                                              |
+| P6  | See failed / stuck rows                                                                           | social plan §12 "Monitoring"                     | `/admin/social` (pending, sending, failed)                                                                                                                                               | exists; add tab "Verlauf" (sent + skipped, last 100) |
+| P7  | **Edit a story** (typo, remove personal data from the text, change author name)                   | table editor                                     | `/admin/geschichten/[id]`: form for title, content (SimpleEditor), author name. Same sanitizing and limits as `updatePost`. Status stays                                                 | **new**                                              |
+| P8  | **Delete a story** (spam, takedown, GDPR erasure)                                                 | table editor                                     | Action `delete` with confirm. Shows links of already sent social posts (must be deleted by hand). Delivery rows stay (no FK, dispatcher skips "Deleted")                                 | **new**                                              |
+| P9  | **Remove author email** (GDPR erasure, keep the story)                                            | table editor                                     | Button "E-Mail entfernen" on the story                                                                                                                                                   | **new**                                              |
+| P10 | **Find stories of one person** (GDPR access/erasure request)                                      | SQL editor                                       | Search field `?q=` on `/admin/geschichten` over title, slug, author name, email (`ilike`, all statuses)                                                                                  | **new**                                              |
+| P11 | Create / edit / release / withdraw / delete announcements                                         | –                                                | `/admin/ankuendigungen`                                                                                                                                                                  | exists                                               |
+| P12 | Clean up test data (dev)                                                                          | admin-progress 2026-12-12                        | Separate dev DB (D1) + P8; rest via runbook §12                                                                                                                                          | covered                                              |
+| P13 | Ad-hoc SQL, schema changes, inspect data                                                          | SQL editor                                       | Schema: Drizzle migrations in the repo. Ad-hoc: runbook §12 (`psql` in Coolify terminal, `drizzle-kit studio` over SSH tunnel)                                                           | covered                                              |
+| P15 | **Email when a story waits for moderation** (was DB trigger `on_post_insert`, §1.3)               | DB trigger, not in the repo                      | In `submitPost` after the insert: count pending; if 1 → email to the moderator with a link to `{site}/admin/geschichten`. Through `#lib/server/mail.ts`, never throws (like `sendAlert`) | **new**                                              |
+| P14 | Backups / restore                                                                                 | Supabase (unclear if configured)                 | Coolify scheduled backup to S3 + one test restore (§7)                                                                                                                                   | **new**                                              |
 
 **Delivery state changes as one allowed-transition table** (pure function, unit-tested):
 
@@ -170,6 +197,9 @@ status = pending setzen" with a link to `{site}/admin/social` and the button nam
      `skipDelivery`, `markDeliverySent` from the transition table.
    - `social/source.ts`, `dispatcher.ts`, `DeliveryTable.svelte`: camelCase types (D7), `Date` instead of strings.
 5. **Admin parity:** P4, P5, P6 tab, P7–P10 (§4). Only form actions and `load` (admin-plan §2).
+   **P15:** `notifyModeration()` in `#lib/server/admin/notify.ts`, called by `submitPost` after a
+   successful insert. Same rule as the trigger (pending count = 1). Recipient see §14. A failed mail is
+   logged and never fails the submission.
 6. **Config:** `src/env.ts` (+ `DATABASE_URL`, − 3 Supabase vars), `social/config.ts` + cron endpoint
    (503 if `DATABASE_URL` is missing), `.env.example`, `compose.yaml` comments, README (local setup).
 7. **Docker:** `COPY drizzle ./drizzle` into the final stage (migrations folder at runtime).
@@ -189,7 +219,7 @@ no public DB port; no DB URL in logs or error messages.
 
 ## 6. Schema and data
 
-### 6.1 Inspect the live Supabase DB (read-only, before any code)
+### 6.1 Inspect the live Supabase DB (read-only, before any code) — done, see §1.3
 
 Sebastian runs `scripts/db/inspect-supabase.sh` on the Coolify server and sends back its output and
 the schema file. The script is read-only and contains these steps
@@ -221,6 +251,8 @@ Also check in Studio: Edge Functions (expect none), Database Webhooks (expect no
    `supabase-public-schema_v1.sql`. Only expected differences: no RLS/grants/Supabase roles, `timestamptz`.
 
 ### 6.3 Data copy (script, used 3×: dev fill, prod rehearsal, cutover)
+
+Copies only `posts`, `social_deliveries`, `announcements`. Never `_secrets` (S1).
 
 Script `scripts/db/copy-supabase-data.sh <target-container>`; Sebastian runs it. Verify queries in
 `scripts/db/verify.sql`, run on both sides by the script, output side by side.
@@ -291,6 +323,8 @@ Dev keeps `SOCIAL_MODE=off` except for the marked steps (then `MASTODON_VISIBILI
    dates/times equal to prod for the same story.
 2. Submit → story link → edit with Geheimcode → save (status back to `pending`) → delete.
    Wrong code → 403 text. Old story without hash → "kann nicht bearbeitet werden".
+   P15: submit with no pending story → exactly one email with the admin link; a second submit →
+   no email. Resend down (wrong key on dev) → submission still succeeds, error in the log.
 3. Admin: approve / reject / reopen, counts, search (P10), edit (P7), remove email (P9), delete (P8).
 4. Announcements: create, edit, release, withdraw, delete; DB rejects title + body > 236.
 5. Social, dry: `curl -H "Authorization: Bearer …" https://dev.heyheyheytaxi.de/api/cron/social?dry=1`
@@ -322,6 +356,9 @@ Quiet time of day. Plan 30 min. Nobody moderates during the window.
    normal next post, **no** seeding, because the delivery rows were copied).
 9. Remove `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` from both apps.
    No redeploy needed (unused); they go with the next deploy.
+10. S1: create a new Resend API key, set it as `RESEND_API_KEY` in both apps, redeploy, send a test
+    (submit on dev), then delete the old key in Resend. After this, the Supabase trigger can no longer
+    send mail (wanted: no inserts reach Supabase any more).
 
 **Rollback** (until step 8 plus 1 day): redeploy the previous `main` commit, which still reads
 Supabase (env vars still there until step 8). Data written to the new DB in between must be copied
@@ -334,8 +371,9 @@ back by hand → keep the window short and decide within one day.
 1. Final full dump of the Supabase DB (all schemas) to S3 / archive, keep 90 days.
 2. Stop the service `supabase-hey-hey-hey-taxi`, 7 days later delete it incl. volumes.
 3. Remove the Kong domain (`supabasekong-…s2.nussknagger.com`) DNS/proxy entry if it exists separately.
-4. Remove `DATABASE_URL` pointing to Supabase from every local `.env`; rotate nothing else
-   (Supabase keys die with the service).
+4. Remove `DATABASE_URL` pointing to Supabase from every local `.env`. Supabase keys die with the
+   service; the Resend key was rotated at cutover (§10.10).
+5. Delete the Phase 0 dumps (laptop, server) once the final dump of step 1 is archived.
 
 ---
 
@@ -361,6 +399,8 @@ back by hand → keep the window short and decide within one day.
 | R5  | Prod writes during the window                                            | lost submission or moderation                                   | short window, nobody moderates, delta check §10.6                                          |
 | R6  | No working backup                                                        | data loss                                                       | test restore in §7.2 before cutover                                                        |
 | R7  | Behaviour drift in the rewrite (order, 404 vs 500, hidden columns)       | bugs, data leak of `author_email` / `edit_token_hash`           | `publicPostColumns` + test; §9 list                                                        |
+| R8  | Hidden DB logic is lost (trigger email)                                  | new stories wait unnoticed                                      | P15 + §9 test; Phase 0 found no other triggers, functions, webhooks or jobs                |
+| R9  | Dumps hold emails, token hashes, Resend key                              | data leak                                                       | git-ignored, owner-only files, rotate Resend key (S1), delete after decommission           |
 
 ---
 
@@ -369,5 +409,10 @@ back by hand → keep the window short and decide within one day.
 Answered 2026-12-30: two DBs (D1), Sebastian runs server commands (D10), no S3 yet (D11),
 P4–P10 all in scope, only Sebastian uses Studio.
 
-1. S3 provider for backups. Proposal: Hetzner Object Storage (EU, same provider that the
-   Datenschutz page already names, so no text change). Alternatives need a Datenschutz check.
+1. S3 provider for backups: Sebastian names it (answer 2026-12-30: "other"). A provider other than
+   Hetzner needs a Datenschutz check.
+2. P15 recipient: `NOTIFY_TO_EMAIL` (same address as the social alerts), or a new env var for the
+   address that the trigger uses today?
+3. P15 rule: only "first pending story" like today, or also when an edit sends a story back to
+   moderation?
+4. S1: close the `_secrets` access now (prod DB change), or only rotate the key at cutover?
