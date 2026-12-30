@@ -7,6 +7,7 @@ Eine Internetseite für all eure Taxi-Geschichten.
 ```sh
 npm install
 cp .env.example .env   # once, then fill in the values you need
+open -a Docker         # Docker must run first (macOS: Docker Desktop)
 npm run db:up          # local Postgres 17 in Docker (compose.dev.yaml, port 5433)
 npm run dev            # applies the migrations in drizzle/ on start
 ```
