@@ -170,6 +170,8 @@ Nothing implemented yet. Suggested order: **A → B → C → D**, one PR each.
 
 ## 6. Deferred: Supabase lockdown
 
+> **2026-12-30:** replaced by the full move to plain Postgres, see `plans/supabase-to-postgres_v1.md`.
+
 **Findings**
 
 - The anon key can read **all** rows via the Supabase REST API (incl. rejected posts and

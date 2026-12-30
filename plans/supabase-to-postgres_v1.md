@@ -3,6 +3,7 @@
 **Status:** plan, nothing implemented. Decided 2026-12-30: D1 two DBs, Sebastian runs all server
 commands (D10), no S3 yet (D11), admin parity P4–P10 complete, only Sebastian uses Studio.
 Other decisions in §2 are proposals; open points in §14.
+**Phase 1 done 2026-12-30** on `feat/postgres` (not pushed, not deployed): see §15.
 **Phase 0 done 2026-12-30:** results in §1.3. They add P15 (new-submission email) and two
 security items (S1, S2).
 **Date:** 2026-12-30
@@ -293,7 +294,8 @@ fail). Dev DB: the dev app does it on start. Prod DB: `npm run db:migrate` over 
    Until then, Coolify local backups (same server, only protects against user error).
    Scheduled backups for both: daily `0 3 * * *`, S3 target, keep 14. Trigger one, **restore it once**
    into a scratch DB to prove it works.
-3. Dev app: set `DATABASE_URL` (internal URL of the dev DB) when `feat/postgres` is merged to `develop`.
+3. Dev app: set `DATABASE_URL` (internal URL of the dev DB) **before** `feat/postgres` is merged to
+   `develop`: the new code stops at start without it, and Coolify deploys on push.
    Keep the old Supabase vars until the cutover is done (harmless, unused).
 4. Prod app: **nothing until the cutover.**
 5. Enable a healthcheck on both apps (HTTP `/`), so a failed migration in `init` leaves the old
@@ -303,15 +305,15 @@ fail). Dev DB: the dev app does it on start. Prod DB: `npm run db:migrate` over 
 
 ## 8. Phases
 
-| Phase | Where                            | Steps                                                                 | Done when                                                                |
-| ----- | -------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| 0     | server, read-only                | §6.1: full Supabase dump off the server, then inspection              | dump on the laptop; schema file + answers to §6.1 saved in `plans/`      |
-| 1     | `feat/postgres`, local           | §5 code, §6.2 baseline, local Docker DB filled from a dump            | `npm run check`, `npm test`, `npm run lint` green; local smoke test (§9) |
-| 2     | Coolify                          | §7 steps 1, 2, 5; §6.3 into **dev** DB                                | verify queries match                                                     |
-| 3     | `develop` / dev.heyheyheytaxi.de | merge `feat/postgres` → `develop`, set dev `DATABASE_URL`, deploy     | §9 test list passed on dev                                               |
-| 4     | prod DB rehearsal                | §6.3 into **prod** DB (no app uses it yet), verify, note the duration | numbers match; duration known                                            |
-| 5     | prod cutover                     | §10                                                                   | prod runs on new DB                                                      |
-| 6     | cleanup                          | §11                                                                   | Supabase gone                                                            |
+| Phase | Where                            | Steps                                                                    | Done when                                                                |
+| ----- | -------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| 0     | server, read-only                | §6.1: full Supabase dump off the server, then inspection                 | dump on the laptop; schema file + answers to §6.1 saved in `plans/`      |
+| 1     | `feat/postgres`, local           | §5 code, §6.2 baseline, local Docker DB filled from a dump               | `npm run check`, `npm test`, `npm run lint` green; local smoke test (§9) |
+| 2     | Coolify                          | §7 steps 1, 2, 5; §6.3 into **dev** DB                                   | verify queries match                                                     |
+| 3     | `develop` / dev.heyheyheytaxi.de | set dev `DATABASE_URL`, then merge `feat/postgres` → `develop` (deploys) | §9 test list passed on dev                                               |
+| 4     | prod DB rehearsal                | §6.3 into **prod** DB (no app uses it yet), verify, note the duration    | numbers match; duration known                                            |
+| 5     | prod cutover                     | §10                                                                      | prod runs on new DB                                                      |
+| 6     | cleanup                          | §11                                                                      | Supabase gone                                                            |
 
 During phases 3–4 prod keeps writing to Supabase. The dev DB is a snapshot; test data on dev
 does not reach prod. The cutover copies the **current** Supabase state again.
@@ -414,7 +416,70 @@ Answered 2026-12-30: two DBs (D1), Sebastian runs server commands (D10), no S3 y
 P4–P10 all in scope, only Sebastian uses Studio. P15: recipient `NOTIFY_TO_EMAIL`, also on edits
 that send a story back to moderation. S1: rotate the Resend key at cutover only.
 
-1. S3 provider for backups: Sebastian names it (answer 2026-12-30: "other"). A provider other than
-   Hetzner needs a Datenschutz check.
+1. S3 provider for backups: **on hold** (Sebastian, 2026-12-30), handled later. Still required before
+   the cutover (§7.2). A provider other than Hetzner needs a Datenschutz check.
 2. Check before cutover: is `NOTIFY_TO_EMAIL` on prod the address that should get moderation mail?
    Today the trigger sends to a different, hard-coded address.
+
+---
+
+## 15. Progress log
+
+### 2026-12-30 – Phase 1 (code) done on `feat/postgres`
+
+**Built** (all of §5):
+
+- `postgres` 4.4 + Drizzle; `#lib/server/db/index.ts` (`db()`, pool max 5, closes on
+  `sveltekit:shutdown`); `init` hook in `hooks.server.ts` runs `drizzle/` migrations on start.
+- `schema.ts` = live DB (CHECKs, PK name, `timestamptz`); `publicPostColumns` allowlist, checked by
+  TypeScript (`satisfies`: a missing or extra column does not compile).
+- `drizzle/0000_baseline.sql` (only migration); old files in `drizzle/legacy/` (README there).
+- All queries rewritten; Supabase clients and `@supabase/supabase-js` removed.
+- Admin: P4 "Als gepostet markieren" (optional https link), P5 "Nicht posten", P6 tab "Verlauf",
+  P7 edit (title, text, name), P8 delete (lists sent posts to remove by hand), P9 "E-Mail entfernen",
+  P10 search `?suche=` (all statuses, `%`/`_` escaped). One action `delivery` with the allowed
+  transitions in `social/rules.ts` (unit-tested).
+- P15 `notifyModeration()` (submit, and edit of an approved/rejected story).
+- Alert emails link to `/admin/social`; cron endpoint needs `DATABASE_URL` instead of the service key.
+- `compose.dev.yaml` (`npm run db:up`, port 5433), README, `.env.example`, `compose.yaml`, Dockerfile
+  (`COPY drizzle`).
+- `scripts/db/copy-supabase-data.sh` + `verify.sql` (§6.3).
+
+**Deviations from the plan**
+
+- Copy script: `pg_dump` (plain) piped into `psql -1` with the TRUNCATE in the same transaction,
+  instead of `pg_restore`. A failed load leaves the target unchanged. Asks for the target name
+  (`CONFIRM=<name>` skips the prompt).
+- The 4 SQL `COMMENT ON` texts are not in the baseline; the same notes are in `schema.ts`.
+- Admin edits (P7) keep `updated_at`: it stays the marker for edits by the author.
+- `postgres` v4 instead of v3: same API; its only behaviour change concerns `timestamp` columns,
+  which no longer exist (D5).
+
+**Tested locally** (Docker: Postgres 15 with the real `supabase-public.dump` as source, Postgres 17 as
+target):
+
+- Copy: counts and fingerprints equal; a 1 h timestamp shift changes the fingerprint; rerun on a
+  filled target OK; wrong confirmation → nothing changed.
+- `vite dev` and `node build`: migrations on start; all public pages, RSS, sitemap, OG/IG images;
+  remote functions (submit, edit, delete, validate token) incl. 403 texts; results contain no
+  `authorEmail` / `editTokenHash`; `<script>`/`onerror` stripped.
+- P15: 5 cases (submit to empty queue → mail; 2nd submit, edit of pending, edit with queue ≥ 1 → no
+  mail; edit of approved with empty queue → mail). Failed mail does not fail the submission.
+- Admin: all pages, 401 without login, cross-site POST 403, search, edit (400 on invalid input),
+  remove email, delete (deliveries stay), 9 delivery-action cases (409/400 as specified, `http:` and
+  `javascript:` links refused), announcement create/save/release/withdraw/delete, DB CHECK active.
+- Social, live against a local fake Mastodon: seeding, sent, retryable error → backoff, permanent
+  error → failed + alert, stale `sending` → failed + alert, admin retry → sent, parallel runs → busy,
+  token never in logs or DB.
+- Docker image: builds without env; on an empty DB the container applies the migration and serves
+  all pages; SIGTERM stops it in 3 s.
+- `npm run check` 0 errors (1 old warning), `npm test` 37 passed, eslint clean. `prettier --check .`
+  fails only on `TaxiHeyIntro.svelte`, as on `develop` (not touched here).
+
+**Next: Phase 2 (Sebastian, Coolify)** – §7 steps 1 and 5 (S3 on hold), in this order:
+
+1. Create `heyheyheytaxi-dev-postgres` (and `heyheyheytaxi-postgres` for later), not public.
+2. Migrations into the dev DB: `npm run db:migrate` over an SSH tunnel (§12), with that DB's URL.
+3. On the server: `bash copy-supabase-data.sh <dev-db-container>` (copy `scripts/db/` there first).
+4. Dev app: add `DATABASE_URL`, enable the healthcheck.
+5. Merge `feat/postgres` → `develop`, push → dev deploys. Then the §9 test list on dev.

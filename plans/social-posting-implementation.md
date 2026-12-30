@@ -489,6 +489,9 @@ token shows _Expires: Never_.
 **Monitoring:** failure emails; Coolify task log (JSON summary per run); Supabase table editor
 (`social_deliveries` filtered by `status in ('failed','sending')`).
 
+> **After the Postgres migration** (`plans/supabase-to-postgres_v1.md`): the Supabase table editor is
+> gone. Monitoring and manual status changes happen in `/admin/social` (tabs Offen / Verlauf).
+
 **Kill switches, fastest first:**
 
 1. Disable the Scheduled Task in Coolify (instant, no deploy).
