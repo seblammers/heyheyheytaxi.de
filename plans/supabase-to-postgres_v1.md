@@ -499,4 +499,7 @@ target):
   cron 401 (not 503: `DATABASE_URL` and secret set).
 - Coolify shows `running:unknown` for both apps; prod (no healthcheck) shows the same, so this is not
   a sign of a problem.
+- Healthcheck was turned off once in the UI; that save also set the host back to `localhost`. Turned on
+  again through the API (`127.0.0.1`, `/`, port 3000), deploy `8ryc1wb…` finished with the check passing.
+  In the UI, always check the switch and the host together.
 - Next: §9 test list on dev. Supabase vars are still set on dev (unused); remove at cutover (§10.9).
