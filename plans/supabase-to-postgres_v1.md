@@ -476,10 +476,11 @@ target):
 - `npm run check` 0 errors (1 old warning), `npm test` 37 passed, eslint clean. `prettier --check .`
   fails only on `TaxiHeyIntro.svelte`, as on `develop` (not touched here).
 
-**Next: Phase 2 (Sebastian, Coolify)** – §7 steps 1 and 5 (S3 on hold), in this order:
+**Next: Phase 2 + 3 (Sebastian, Coolify)** – §7 steps 1 and 5 (S3 on hold), in this order
+(changed 2026-12-30: the dev app applies the migrations itself, so no SSH tunnel is needed for dev):
 
-1. Create `heyheyheytaxi-dev-postgres` (and `heyheyheytaxi-postgres` for later), not public.
-2. Migrations into the dev DB: `npm run db:migrate` over an SSH tunnel (§12), with that DB's URL.
-3. On the server: `bash copy-supabase-data.sh <dev-db-container>` (copy `scripts/db/` there first).
-4. Dev app: add `DATABASE_URL`, enable the healthcheck.
-5. Merge `feat/postgres` → `develop`, push → dev deploys. Then the §9 test list on dev.
+1. Create `heyheyheytaxi-dev-postgres`: `postgres:17-alpine`, user and DB `heyheyheytaxi`, not public.
+2. Dev app: add `DATABASE_URL` (internal URL of that DB), enable the healthcheck (`/`, port 3000).
+3. Merge `feat/postgres` → `develop`, push → dev deploys and migrates the empty DB.
+4. On the server: `bash copy-supabase-data.sh <dev-db-container>` (copy `scripts/db/` there first).
+5. §9 test list on dev.
